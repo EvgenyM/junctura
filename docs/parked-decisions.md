@@ -19,7 +19,7 @@ one VRAM footprint.
 **Why parked:**
 
 - **No native diarization.** Voxtral does not produce speaker labels;
-  pyannote would need to be bolted on. `EXPERIMENTS.md` shows speaker
+  pyannote would need to be bolted on. `docs/summarization-experiments.md` shows speaker
   attribution is load-bearing for summary quality (the "name all
   participants" prompt rule was a top-three quality fix). Losing native
   diarization plus adding a separate diarizer container erases most of
@@ -56,7 +56,7 @@ capture the user's preferred output style.
   examples needed for meaningful style transfer. Synthetic ground-truth
   from Claude is the only path to scale, and that's already what
   Jackrong did.
-- **Prompts are still the dominant quality lever.** `EXPERIMENTS.md`
+- **Prompts are still the dominant quality lever.** `docs/summarization-experiments.md`
   shows the biggest historical jumps came from prompt improvements
   (speaker attribution rule, verbatim preservation, HTML
   standardization) — not model swaps. Fine-tuning is premature until

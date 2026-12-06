@@ -1,6 +1,6 @@
 # compose-local.yml — CPU-only overlay for dev boxes without an NVIDIA GPU
-# (Apple Silicon Macs etc.). Driven by scripts/local.sh — see README
-# "Local dev stack (no NVIDIA GPU)".
+# (Apple Silicon Macs etc.). Driven by scripts/local.sh — see
+# docs/guides/local-dev.md.
 #
 # Layered on compose-dev.yml only. docker-compose.monitoring.yml is left out
 # (its DCGM exporter needs the NVIDIA runtime), so this file also stands in

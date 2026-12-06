@@ -218,7 +218,7 @@ services:
   # First boot is fully automated: glitchtip-bootstrap registers the superuser
   # if missing, creates the org/team/project, and writes the DSN to a shared
   # volume that workers + Django mount RO. Re-runs are idempotent. See
-  # docs/MONITORING.md for the manual-override DSN path.
+  # docs/guides/monitoring.md for the manual-override DSN path.
   # ---------------------------------------------------------------------------
   glitchtip-db:
     image: postgres:16

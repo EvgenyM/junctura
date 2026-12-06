@@ -60,8 +60,9 @@ explicit override:
    API ordering, summary viewer, migration backfill) followed — see
    `docs/test-suite-plan.md`. Expansion is incremental.
 4. **Docs travel with code.** Every commit reviews `CLAUDE.md`, `README.md`,
-   `docs/architecture/*`, and product/requirements files for changes the
-   commit implies, and updates what's affected in the same commit. A commit
+   `docs/guides/*`, `docs/architecture/*`, and product/requirements files
+   for changes the commit implies, and updates what's affected in the same
+   commit. A commit
    that *should* touch docs but doesn't is incomplete. The obligation is
    the *review*: a commit that genuinely needs no doc touch (typo fix,
    internal config tweak with no user-facing surface) still passes.
@@ -90,7 +91,11 @@ roughly a week — follows from these rules.
 
 ## Canonical references
 
-- `README.md` — stack overview, fresh-setup, running the pipeline.
+- `README.md` — project overview: mission, vision, status, roadmap, quick
+  start. Keep it short; technical detail belongs in the guides.
+- `docs/README.md` — index of all docs. How-to guides (installation,
+  local dev, usage, configuration, monitoring, backup) live in
+  `docs/guides/`; contributor workflow and drift gates in `CONTRIBUTING.md`.
 - `docs/architecture/data-model.md` — Django schema ERD (auto-generated;
   run `./scripts/render_erd.sh` after any `web/core/models.py` change).
 - `docs/architecture/services.md` + `docs/architecture/services.svg` —
@@ -128,7 +133,7 @@ roughly a week — follows from these rules.
 python3 scripts/render_launch_inventory.py         # regenerate launch-inventory.md
 python3 scripts/render_launch_inventory.py --check # drift gate
 venv-test/bin/pytest -q          # run the unit-test suite
-./scripts/local.sh build         # no-NVIDIA dev stack: summarize path vs a host LLM (README)
+./scripts/local.sh build         # no-NVIDIA dev stack: summarize path vs a host LLM (docs/guides/local-dev.md)
 python3 scripts/local_smoke_summarize.py  # local summarize smoke — NOT a /smoke substitute
 ```
 
@@ -155,8 +160,8 @@ Auto-generated docs can't drift from their sources.
 
 - **Secrets via SOPS.** Commit `env/secrets.env.sops`, never
   `env/secrets.env`. `sops env/secrets.env.sops` opens an in-place editor.
-- **Force-redo is an API concern**, not an env flag — see README
-  "Re-running a pipeline stage".
+- **Force-redo is an API concern**, not an env flag — see
+  `docs/guides/usage.md` ("Re-running a pipeline stage").
 - **Content ID** is `md5(source_url)`. Shared module `content_id.py` at
   the repo root is imported by both the Django service and the workers
   (workers don't import Django). Baked into each image via Dockerfile

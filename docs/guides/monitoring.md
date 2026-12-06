@@ -1,4 +1,4 @@
-# junctura — Monitoring Stack
+# Monitoring
 
 Prometheus + Grafana observability extension for the junctura media processing pipeline.
 Runs as a Docker Compose override — no changes to the existing `compose-dev.yml` are required.

@@ -188,7 +188,7 @@ external deps) are not drift-gated — owner-maintained, like
   placeholders).
 - `docs/architecture/backup.md` — backup/restore touches a different
   file set; this inventory covers boot only.
-- `README.md` §"Per-host secrets setup" — first-run walkthrough for
+- `docs/guides/installation.md` — first-run walkthrough for
   populating the encrypted files referenced above.
 - `start.sh` — the canonical implementation; this doc is the audit
   layer over it.

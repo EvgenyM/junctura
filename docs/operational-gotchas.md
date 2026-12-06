@@ -497,7 +497,8 @@ restarts.
 Only manifests when both the named volume AND the MinIO prefix are
 empty (brand-new install, or before initial seeding completes). Once
 L1 + L2 are warm, transcribe runtime is short and never hits 30 min.
-README documents the user-visible workaround (re-run the same job; the
+The installation guide (`docs/guides/installation.md`) documents the
+user-visible workaround (re-run the same job; the
 second attempt completes in under a minute and seeds MinIO via the
 post-job hook).
 
