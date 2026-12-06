@@ -9,13 +9,18 @@ services:
     container_name: rabbitmq
     image: rabbitmq:3-management
     ports:
-      - "4369:4369"
-      - "5672:5672"
-      - "15672:15672"
-      - "25672:25672"
+      - "${PUBLISH_ADDRESS:-127.0.0.1}:4369:4369"
+      - "${PUBLISH_ADDRESS:-127.0.0.1}:5672:5672"
+      - "${PUBLISH_ADDRESS:-127.0.0.1}:15672:15672"
+      - "${PUBLISH_ADDRESS:-127.0.0.1}:25672:25672"
     ipc: host
     environment:
       - RABBITMQ_DEFAULT_VHOST=junctura_mq
+      # The broker's only user — the same credentials every client reads.
+      # The guest fallback keeps a stack without BROKER_* set working as
+      # before; set real values in env/secrets.env.sops.
+      - RABBITMQ_DEFAULT_USER=${BROKER_USER:-guest}
+      - RABBITMQ_DEFAULT_PASS=${BROKER_PW:-guest}
       - RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS=-rabbit heartbeat 3600
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "ping"]
@@ -31,7 +36,7 @@ services:
     image: ollama/ollama:0.18.2
     container_name: ollama-server
     ports:
-      - "11434:11434"
+      - "${PUBLISH_ADDRESS:-127.0.0.1}:11434:11434"
     volumes:
       - /home/${USER}:/home/${USER}
       - /etc/passwd:/etc/passwd:rw
@@ -299,8 +304,8 @@ services:
     volumes:
       - minio-data:/data
     ports:
-      - "9002:9000"
-      - "9001:9001"
+      - "${PUBLISH_ADDRESS:-127.0.0.1}:9002:9000"
+      - "${PUBLISH_ADDRESS:-127.0.0.1}:9001:9001"
     environment:
       - MINIO_ROOT_USER
       - MINIO_ROOT_PASSWORD
@@ -341,7 +346,7 @@ services:
     volumes:
       - glitchtip_dsn:/run/glitchtip:ro
     ports:
-      - "8000:8000"
+      - "${PUBLISH_ADDRESS:-127.0.0.1}:8000:8000"
     depends_on:
       pgbouncer:
         condition: service_healthy

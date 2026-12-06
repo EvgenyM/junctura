@@ -332,14 +332,17 @@ sum by(name) (container_memory_working_set_bytes{name!=""})
 
 ## Access
 
+These listen on `127.0.0.1`; from another machine, tunnel them over SSH
+(see [network exposure](configuration.md#network-exposure)).
+
 | Service | URL | Credentials |
 |---|---|---|
 | Grafana | http://localhost:3000 | `GF_SECURITY_ADMIN_USER` / `GF_SECURITY_ADMIN_PASSWORD` |
 | Prometheus | http://localhost:9090 | — |
 | Alertmanager | http://localhost:9093 | — |
 | Loki | http://localhost:3100 | — (internal only) |
-| GlitchTip | http://localhost:8989 | set via `createsuperuser` on first run |
-| RabbitMQ management | http://localhost:15672 | as configured in `compose-dev.yml` |
+| GlitchTip | http://localhost:8989 | `GLITCHTIP_BOOTSTRAP_EMAIL` / `GLITCHTIP_BOOTSTRAP_PASSWORD` (registered by the bootstrap; sign-up is closed) |
+| RabbitMQ management | http://localhost:15672 | `BROKER_USER` / `BROKER_PW` |
 
 ---
 
@@ -373,7 +376,7 @@ GLITCHTIP_BOOTSTRAP_PASSWORD=<strong password>
 Then `./start.sh`. The `glitchtip-bootstrap` one-shot service:
 
 1. Waits until `glitchtip-web` reports a healthy gunicorn socket.
-2. Logs in as `GLITCHTIP_BOOTSTRAP_EMAIL`, or registers it as a new superuser if missing (the first user on a fresh GlitchTip is auto-promoted).
+2. Logs in as `GLITCHTIP_BOOTSTRAP_EMAIL`, or registers it if missing. Sign-up is closed (`ENABLE_USER_REGISTRATION: "false"`), but GlitchTip still lets the first account on a fresh instance register. That account owns the org it creates; current GlitchTip images don't make it a Django superuser.
 3. Ensures the org / team / project (slugs from `env/config.env` — defaults `junctura` / `pipeline` / `junctura`) exist, creating any that are missing.
 4. Fetches the project's public DSN and writes it to `/run/glitchtip/dsn` on the shared `glitchtip_dsn` Docker volume.
 5. Workers + Django mount that volume RO and pick up the DSN at startup via `glitchtip_dsn.resolve_glitchtip_dsn()`. The `GLITCHTIP_DSN` env var, if set, takes precedence (use it to point at an external Sentry-compatible instance).

@@ -14,6 +14,10 @@ hardware, so your data stays with you.
 > multi-source hub described below is the direction, not yet the product.
 > Expect breaking changes.
 
+![A summary in Junctura's viewer: the source, model and update time, then the summary's sections and key facts](docs/images/summary-viewer.png)
+
+<sub>The summary viewer, showing a summary of a synthetic test conversation.</sub>
+
 ## Why
 
 Staying informed and acting on what matters costs too much attention.

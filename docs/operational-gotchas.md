@@ -569,6 +569,35 @@ you are also pinning a uid for** — deleting one with no explicit `uid:`
 dashboard that hardcodes the old one (the Prometheus dashboards pin
 `PBFA97CFB590B2093`).
 
+## Network exposure
+
+### Host firewalls don't filter Docker-published ports
+
+Docker inserts its own iptables rules ahead of ufw / firewalld, so a port
+published on `0.0.0.0` is reachable from the network even when ufw denies
+it. The control that works is the bind address: `PUBLISH_ADDRESS`
+(`env/config.env`, default `127.0.0.1`), or rules in the `DOCKER-USER`
+chain.
+
+### The RabbitMQ image accepts `guest` from the network
+
+The official `rabbitmq` image disables RabbitMQ's loopback-only rule for
+`guest`. With no `RABBITMQ_DEFAULT_USER`, the full stack's broker ran
+with `guest` / `guest`, administrator, reachable by anything that could
+reach port 5672 / 15672. The broker now takes `BROKER_USER` /
+`BROKER_PW` (falling back to `guest` only when they are unset).
+Verified 2026-12-06: with a custom user, `guest` gets HTTP 401 from
+another container.
+
+### GlitchTip with sign-up closed still lets the first account register
+
+`ENABLE_USER_REGISTRATION: "false"` refuses sign-ups (HTTP 403) once any
+account exists, but a fresh instance still accepts the first one, which
+is how `glitchtip-bootstrap` creates its account. Verified 2026-12-06
+against `glitchtip/glitchtip` (latest): fresh bootstrap, re-run and a
+refused second sign-up. The first account is not a Django superuser,
+with sign-up open or closed; it owns the org the bootstrap creates.
+
 ## Local (no-GPU) dev stack
 
 ### Compose validates `depends_on` for services you don't start

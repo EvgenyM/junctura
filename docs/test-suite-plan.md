@@ -108,7 +108,19 @@ patterns rather than build a separate slim test image.
   tests are deterministic. The backfill is exercised by calling the
   migration's `RunPython` function against the live app registry — no
   migration-test framework needed.
-- *Cost:* 4 tests.
+- *Cost:* 4 tests. The viewer test checks the newest summary is on the
+  page (and the other isn't) since the page wraps it, see 7.
+
+**7. Summary reading page — `/content/<id>/summary/`**
+  (`tests/test_summary_view.py`, `feat/summary-viewer-styles`)
+- *Why:* The summarizer emits whole HTML documents; the view now embeds
+  only the `<body>` content in its own styled page. Pin: one `<html>` /
+  `<body>` per page and the document's own `<head>` dropped; the summary
+  served as HTML, not escaped; the page title from the content title,
+  else the summary's first `<h1>` as plain text; the source linked only
+  for `http(s)` URLs (`javascript:` and internal schemes shown as text);
+  a wrapper-only document without `<body>` still yields its content.
+- *Cost:* 6 tests (one parametrized over three source URLs).
 
 ### Out of scope (deferred to follow-up PRs)
 

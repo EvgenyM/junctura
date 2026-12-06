@@ -13,6 +13,33 @@ All non-secret configuration lives in `env/config.env` — committed to git, saf
 
 See `env/config.env` inline comments for description of each variable.
 
+## Network exposure
+
+The stack's published ports (web app and API, Grafana, Prometheus, MinIO,
+RabbitMQ, Ollama and the rest) listen on `127.0.0.1` by default, so only the
+host itself can reach them. `PUBLISH_ADDRESS` in `env/config.env` changes
+that:
+
+| `PUBLISH_ADDRESS` | Reachable from |
+|---|---|
+| `127.0.0.1` (default) | this machine only |
+| one interface's IP, e.g. the host's Tailscale address | that network only; the address must exist when the stack starts |
+| `0.0.0.0` | every network the host is on |
+
+Several services have no login of their own (the API, Ollama, Prometheus,
+Loki, Alertmanager), so widen this only on a network you trust: see
+[`SECURITY.md`](../../SECURITY.md). Host firewalls such as ufw don't filter
+Docker-published ports. Containers reach each other over Docker networks
+whatever the setting, and a change applies on the next `./start.sh`.
+
+To use the UIs from another machine without widening it, tunnel the ports
+you need:
+
+```bash
+ssh -L 8000:localhost:8000 -L 3000:localhost:3000 <host>
+# then open http://localhost:8000 (summaries) and http://localhost:3000 (Grafana)
+```
+
 ## LLM backend
 
 Summaries come from Ollama (default) or vLLM. The vLLM backend talks to any

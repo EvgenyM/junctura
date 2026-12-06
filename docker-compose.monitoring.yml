@@ -19,7 +19,7 @@ services:
     volumes:
       - ./monitoring/rabbitmq/enabled_plugins:/tmp/enabled_plugins:ro
     ports:
-      - "15692:15692"                   # Prometheus scrape port (plugin default)
+      - "${PUBLISH_ADDRESS:-127.0.0.1}:15692:15692"                   # Prometheus scrape port (plugin default)
 
   # ---------------------------------------------------------------------------
   # Prometheus
@@ -34,15 +34,14 @@ services:
       - --config.file=/tmp/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=30d
-      - --web.enable-lifecycle
-      - --web.enable-admin-api
+      - --web.enable-lifecycle          # POST /-/reload after config edits
     volumes:
       - ./monitoring/prometheus:/tmp/prometheus:ro
       - prometheus_data:/prometheus
     extra_hosts:
       - "dockerhost:host-gateway"       # resolves to the host's IP on any machine
     ports:
-      - "9090:9090"
+      - "${PUBLISH_ADDRESS:-127.0.0.1}:9090:9090"
     networks:
       - mqnet
     healthcheck:
@@ -72,7 +71,7 @@ services:
       - ./monitoring/alertmanager:/tmp/alertmanager:ro
       - alertmanager_data:/alertmanager
     ports:
-      - "9093:9093"
+      - "${PUBLISH_ADDRESS:-127.0.0.1}:9093:9093"
     networks:
       - mqnet
 
@@ -94,7 +93,7 @@ services:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports:
-      - "3000:3000"
+      - "${PUBLISH_ADDRESS:-127.0.0.1}:3000:3000"
     networks:
       - mqnet
     depends_on:
@@ -128,7 +127,7 @@ services:
     container_name: ollama-exporter
     restart: unless-stopped
     ports:
-      - "9000:9000"
+      - "${PUBLISH_ADDRESS:-127.0.0.1}:9000:9000"
     networks:
       - mqnet
     depends_on:
@@ -150,7 +149,7 @@ services:
       - /sys:/sys:ro
       - /var/lib/docker:/var/lib/docker:ro
     ports:
-      - "8080:8080"
+      - "${PUBLISH_ADDRESS:-127.0.0.1}:8080:8080"
     networks:
       - mqnet
 
@@ -169,7 +168,7 @@ services:
     cap_add:
       - SYS_ADMIN
     ports:
-      - "9400:9400"
+      - "${PUBLISH_ADDRESS:-127.0.0.1}:9400:9400"
     networks:
       - mqnet
 
@@ -185,7 +184,7 @@ services:
       - ./monitoring/loki/loki.yml:/etc/loki/loki.yml:ro
       - loki_data:/loki
     ports:
-      - "3100:3100"
+      - "${PUBLISH_ADDRESS:-127.0.0.1}:3100:3100"
     networks:
       - mqnet
     healthcheck:
@@ -275,9 +274,11 @@ services:
       PORT: 8989
       EMAIL_URL: consolemail://
       GLITCHTIP_DOMAIN: http://localhost:8989
-      ENABLE_USER_REGISTRATION: "true"
+      # Closed to new sign-ups. The very first account can still register,
+      # which is how glitchtip-bootstrap creates the admin on a fresh DB.
+      ENABLE_USER_REGISTRATION: "false"
     ports:
-      - "8989:8989"
+      - "${PUBLISH_ADDRESS:-127.0.0.1}:8989:8989"
     networks:
       - mqnet
     healthcheck:

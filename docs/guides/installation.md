@@ -58,10 +58,10 @@ Secrets required:
 | Variable | Description |
 |---|---|
 | `HF_TOKEN` | HuggingFace token (for gated models) |
-| `BROKER_USER` / `BROKER_PW` | RabbitMQ credentials |
+| `BROKER_USER` / `BROKER_PW` | RabbitMQ credentials: the broker's only user. Pick your own; unset, it falls back to `guest` / `guest` |
 | `GF_SECURITY_ADMIN_USER` / `GF_SECURITY_ADMIN_PASSWORD` | Grafana admin credentials |
 | `GLITCHTIP_DB_PASSWORD` / `GLITCHTIP_SECRET_KEY` | GlitchTip error tracking |
-| `GLITCHTIP_BOOTSTRAP_EMAIL` / `GLITCHTIP_BOOTSTRAP_PASSWORD` | Auto-bootstrap superuser (registered on first launch) |
+| `GLITCHTIP_BOOTSTRAP_EMAIL` / `GLITCHTIP_BOOTSTRAP_PASSWORD` | GlitchTip account the auto-bootstrap registers on first launch (sign-up is otherwise closed) |
 | `SLACK_WEBHOOK_URL` | Slack alerts (set to `None` to disable) |
 | `GLITCHTIP_DSN` | Optional override; leave empty for auto-bootstrap to populate via shared volume |
 | `VLLM_API_KEY` | vLLM API key (set to `empty` if not using auth) |
@@ -106,6 +106,7 @@ extractors/ytdl/cookies/.cookies
 ## Next steps
 
 - [Usage](usage.md) — submit content, view results, re-run stages, manage the stack
-- [Configuration](configuration.md) — LLM backend and GPU profiles, secrets, sizing
+- [Configuration](configuration.md) — LLM backend and GPU profiles, secrets, sizing;
+  [network exposure](configuration.md#network-exposure) if you open the UIs from another machine
 - [Monitoring](monitoring.md) and [Backup & restore](backup-restore.md)
 - Before every launch: the [launch inventory](../architecture/launch-inventory.md) audit

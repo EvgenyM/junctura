@@ -126,7 +126,8 @@ def test_summary_view_serves_most_recently_updated(item):
     resp = Client().get(f"/content/{item.content_id}/summary/")
     assert resp.status_code == 200
     assert resp["Content-Type"].startswith("text/html")
-    assert resp.content == b"<p>rewritten</p>"
+    assert b"<p>rewritten</p>" in resp.content
+    assert b"untouched" not in resp.content
 
 
 @pytest.mark.django_db

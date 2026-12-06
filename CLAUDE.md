@@ -57,7 +57,8 @@ explicit override:
    first wave covers `content_id`, `path_utils`,
    `constants`/`JobStage` alignment, `_resolve_content_id`, and one
    Django happy-path view; `Summary.updated_at` freshness (upsert,
-   API ordering, summary viewer, migration backfill) followed — see
+   API ordering, summary viewer, migration backfill) and the summary
+   reading page followed — see
    `docs/test-suite-plan.md`. Expansion is incremental.
 4. **Docs travel with code.** Every commit reviews `CLAUDE.md`, `README.md`,
    `docs/guides/*`, `docs/architecture/*`, and product/requirements files

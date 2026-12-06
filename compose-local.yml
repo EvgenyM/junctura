@@ -21,11 +21,6 @@
 
 services:
   media-processing-broker:
-    environment:
-      # The full stack relies on the image's guest/guest default; locally
-      # the broker takes the generated BROKER_* credentials instead.
-      - RABBITMQ_DEFAULT_USER=${BROKER_USER}
-      - RABBITMQ_DEFAULT_PASS=${BROKER_PW}
     # Loopback only — a laptop on shared Wi-Fi shouldn't expose AMQP or the
     # management UI (Docker Desktop publishes on 0.0.0.0 by default).
     ports: !override

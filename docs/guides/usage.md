@@ -19,9 +19,10 @@ for any `content_id` in a browser:
 http://localhost:8000/content/<content_id>/summary/
 ```
 
-The Django admin's `/admin/core/summary/.../change/` form is an *editor* —
-it shows the HTML escaped inside a textarea. The route above just serves
-the stored HTML with `Content-Type: text/html` so the browser renders it.
+The page shows the most recently updated summary in a reading layout
+(light and dark), with its source, model, strategy and update time above
+it. The Django admin's `/admin/core/summary/.../change/` form is an
+*editor*: it shows the stored HTML escaped inside a textarea.
 
 For JSON (multiple summaries per item, full metadata, transcripts, blobs),
 the API is at `/api/content/<content_id>`.

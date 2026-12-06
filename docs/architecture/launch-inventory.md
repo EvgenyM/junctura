@@ -32,7 +32,7 @@ what happens".
 | 2 | `.sops.yaml` exists and routes the encrypted files | `git ls-files .sops.yaml` and grep its `path_regex` entries against the files in `env/` |
 | 3 | GPG agent has the right key cached (or pinentry available) | `gpg --list-secret-keys "$(awk '/pgp:/{print $2; exit}' .sops.yaml)"` |
 | 4 | `sops` CLI on PATH | `which sops && sops --version` |
-| 5 | `env/config.env` reflects the deployment you want | `git diff env/config.env` (or just open it) — check at minimum `OLLAMA_*` (Ollama mode) or `VLLM_MODEL` / `VLLM_MODEL_MAX_CONTEXT_SIZE` / `VLLM_EXTRA_ARGS` (vLLM mode) |
+| 5 | `env/config.env` reflects the deployment you want | `git diff env/config.env` (or just open it) — check at minimum `OLLAMA_*` (Ollama mode) or `VLLM_MODEL` / `VLLM_MODEL_MAX_CONTEXT_SIZE` / `VLLM_EXTRA_ARGS` (vLLM mode), and `PUBLISH_ADDRESS` — `127.0.0.1` unless you mean to expose the stack (`SECURITY.md`) |
 | 6 | `env/secrets.env.sops` decrypts cleanly | `sops --decrypt --input-type dotenv --output-type dotenv env/secrets.env.sops > /dev/null` |
 | 7 | `env/cookies.sops` decrypts cleanly + has the Netscape header | `sops --decrypt --input-type binary --output-type binary env/cookies.sops \| head -1` should start with `# Netscape HTTP Cookie File` (use `scripts/encrypt_cookies.sh --fix` to repair) |
 | 8 | `$XDG_RUNTIME_DIR` exists, is a directory, is writable, isn't a leftover root-owned mount stub | `[ -d "${XDG_RUNTIME_DIR:?}" ] && touch "$XDG_RUNTIME_DIR/.junctura-probe" && rm "$XDG_RUNTIME_DIR/.junctura-probe"` |
