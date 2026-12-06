@@ -31,6 +31,7 @@ it stands. This index covers everything else.
 | Doc | Covers |
 |---|---|
 | [TODO](TODO.md) | Open follow-ups and known issues |
+| [Security policy](../SECURITY.md) | How to report vulnerabilities; deployment model and known gaps |
 | [Parked decisions](parked-decisions.md) | Directions considered and deferred, with reasons |
 | [Operational gotchas](operational-gotchas.md) | Lessons learned running the stack |
 | [Test-suite plan](test-suite-plan.md) | What is tested, what is parked, and why |

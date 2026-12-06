@@ -99,9 +99,24 @@ storage-key consistency (PR #15) shipped and were removed.
   recoverability across machine migrations. Also add the dev Mac's key:
   today only the GPU host's key (`.sops.yaml`) can decrypt, so
   `start.sh` can't run on the Mac (hence the SOPS-free `scripts/local.sh`).
+- **README screenshot.** Add a screenshot or short GIF of the summary
+  viewer near the top of `README.md`; visuals carry first impressions on
+  the public repo. The no-GPU local stack can produce one today
+  (`/content/<id>/summary/` after `scripts/local_smoke_summarize.py`,
+  synthetic transcript); a real one comes from the GPU host after the
+  next `/smoke short`. Check it shows no personal data before it goes
+  public.
 - **Hardening before exposing the stack beyond the host.** Three
   deliberate shortcuts are safe only while `junctura-web` is reachable
-  from the host / docker network alone: `CORS_ALLOW_ALL_ORIGINS = True`
+  from the host / docker network alone — and today it isn't, by
+  default: the full stack publishes every port on all interfaces
+  (`compose-dev.yml`: web 8000, Ollama 11434, MinIO 9001/9002, RabbitMQ;
+  monitoring UIs in `docker-compose.monitoring.yml`), so anything on the
+  LAN can reach them unless the host is firewalled. Binding them to
+  `127.0.0.1` like `compose-local.yml` does is the cheap first step
+  (needs a GPU-host check that Prometheus scraping and the worker →
+  web paths, which stay on the docker network, are unaffected). The
+  shortcuts: `CORS_ALLOW_ALL_ORIGINS = True`
   (`web/junctura/settings.py`, `FIXME(prod)`), unauthenticated
   `/metrics` (`web/junctura/urls.py`, `FIXME(prod)` — needs a proxy
   strip or an auth/IP-allowlist that still lets Prometheus scrape),

@@ -130,6 +130,7 @@ Everything, indexed: [`docs/README.md`](docs/README.md).
 
 Issues and pull requests are welcome; for anything larger than a fix, open
 an issue first. Workflow, tests and drift gates: [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Security problems: please report them privately, see [`SECURITY.md`](SECURITY.md).
 
 ## License
 

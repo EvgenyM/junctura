@@ -3,7 +3,11 @@
 Thanks for your interest. Junctura is in early development: interfaces,
 schemas and layout still change. Issues and pull requests are welcome; for
 anything larger than a fix, open an issue first so we can agree on the
-direction.
+direction. The issue forms and the pull-request template ask for what a
+review needs.
+
+**Security problems** go through private reporting, not issues: see
+[`SECURITY.md`](SECURITY.md).
 
 ## Development setup
 

@@ -1,0 +1,52 @@
+name: Bug report
+description: Something doesn't work as documented
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Security problems:** please don't open an issue —
+        use **Report a vulnerability** on the Security tab (see SECURITY.md).
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ./start.sh build
+        2. ./run_client.sh <url>
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: stack
+    attributes:
+      label: Which stack?
+      options:
+        - Full stack (NVIDIA GPU, start.sh)
+        - Local dev stack (no GPU, scripts/local.sh)
+        - Not sure / not applicable
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit
+      description: Output of `git rev-parse --short HEAD`.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, GPU and driver version, Docker version, LLM backend and model.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: For example `docker logs junctura-summarizer --tail 100`. Remove secrets and tokens first.
+      render: shell
