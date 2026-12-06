@@ -1,0 +1,32 @@
+bs=32/48 benchmark — vLLM OFF
+Run: 20260405_223431
+
+
+=================================================================
+ bs=32 — GPU memory peaks (MiB, vLLM OFF)
+=================================================================
+Stage                    Peak total MiB   Peak proc MiB
+---------------------- ---------------- ---------------
+transcribe_load                    1438            1438
+transcribe                         9302            9302
+align_load                          486             486
+align                              1782            1782
+diarize_load                        888             888
+diarize                            2884            2884
+diarize_release                    2864            2864
+idle                               1430            1430
+  Status: OK
+
+=================================================================
+ bs=48 — GPU memory peaks (MiB, vLLM OFF)
+=================================================================
+Stage                    Peak total MiB   Peak proc MiB
+---------------------- ---------------- ---------------
+transcribe_load                    1438            1438
+transcribe                        12982           12982
+align_load                          486             486
+align                              1782            1782
+diarize_load                        888             888
+diarize                            2884            2884
+diarize_release                    2864            2864
+  Status: OK

@@ -1,0 +1,8 @@
+whisperx==3.7.9
+nvidia-ml-py
+orjson
+pika
+httpx
+minio>=7.2,<8.0
+prometheus-client>=0.20.0
+sentry-sdk>=2.0.0

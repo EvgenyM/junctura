@@ -1,0 +1,9 @@
+[flake8]
+max-line-length = 120
+exclude =
+    venv-client,
+    venv-summarization,
+    venv-whisperx,
+    __pycache__,
+    .git,
+    docker

@@ -1,0 +1,262 @@
+{
+  "__inputs": [],
+  "__requires": [
+    { "type": "grafana", "id": "grafana", "name": "Grafana", "version": "11.0.0" },
+    { "type": "datasource", "id": "loki", "name": "Loki", "version": "1.0.0" }
+  ],
+  "annotations": { "list": [] },
+  "editable": true,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "type": "row",
+      "title": "Overview — $container",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "collapsed": false,
+      "id": 100
+    },
+    {
+      "type": "stat",
+      "title": "Log lines (selected range)",
+      "datasource": { "type": "loki", "uid": "junctura-loki" },
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 1 },
+      "id": 1,
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "unit": "short",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "junctura-loki" },
+          "refId": "A",
+          "editorMode": "code",
+          "queryType": "instant",
+          "expr": "sum(count_over_time({container=~\"$container\"} [$__range]))"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Error / exception lines (selected range)",
+      "datasource": { "type": "loki", "uid": "junctura-loki" },
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 1 },
+      "id": 2,
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "unit": "short",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 1 }] }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "junctura-loki" },
+          "refId": "A",
+          "editorMode": "code",
+          "queryType": "instant",
+          "expr": "sum(count_over_time({container=~\"$container\"} |~ `(?i)error|exception|traceback|critical` [$__range]))"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Log volume by container",
+      "datasource": { "type": "loki", "uid": "junctura-loki" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 1 },
+      "id": 3,
+      "options": {
+        "legend": { "displayMode": "table", "placement": "right", "calcs": ["sum"] },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "unit": "short",
+          "custom": { "drawStyle": "bars", "fillOpacity": 60, "stacking": { "mode": "normal" }, "lineWidth": 0 }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "junctura-loki" },
+          "refId": "A",
+          "editorMode": "code",
+          "queryType": "range",
+          "expr": "sum by (container) (count_over_time({container=~\"$container\"} [$__interval]))",
+          "legendFormat": "{{container}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Error / exception volume by container",
+      "datasource": { "type": "loki", "uid": "junctura-loki" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "id": 4,
+      "options": {
+        "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["sum"] },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "unit": "short",
+          "custom": { "drawStyle": "bars", "fillOpacity": 70, "stacking": { "mode": "normal" }, "lineWidth": 0 }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "junctura-loki" },
+          "refId": "A",
+          "editorMode": "code",
+          "queryType": "range",
+          "expr": "sum by (container) (count_over_time({container=~\"$container\"} |~ `(?i)error|exception|traceback|critical` [$__interval]))",
+          "legendFormat": "{{container}}"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Per-container log tail (filter: $search)",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 14 },
+      "collapsed": false,
+      "id": 101
+    },
+    {
+      "type": "logs",
+      "title": "junctura-extractor",
+      "datasource": { "type": "loki", "uid": "junctura-loki" },
+      "gridPos": { "h": 10, "w": 12, "x": 0, "y": 15 },
+      "id": 10,
+      "options": { "showTime": true, "showLabels": false, "showCommonLabels": false, "wrapLogMessage": true, "prettifyLogMessage": false, "enableLogDetails": true, "dedupStrategy": "none", "sortOrder": "Descending" },
+      "targets": [ { "datasource": { "type": "loki", "uid": "junctura-loki" }, "refId": "A", "editorMode": "code", "queryType": "range", "expr": "{container=\"junctura-extractor\"} |~ `(?i)$search`" } ]
+    },
+    {
+      "type": "logs",
+      "title": "junctura-transcriber",
+      "datasource": { "type": "loki", "uid": "junctura-loki" },
+      "gridPos": { "h": 10, "w": 12, "x": 12, "y": 15 },
+      "id": 11,
+      "options": { "showTime": true, "showLabels": false, "showCommonLabels": false, "wrapLogMessage": true, "prettifyLogMessage": false, "enableLogDetails": true, "dedupStrategy": "none", "sortOrder": "Descending" },
+      "targets": [ { "datasource": { "type": "loki", "uid": "junctura-loki" }, "refId": "A", "editorMode": "code", "queryType": "range", "expr": "{container=\"junctura-transcriber\"} |~ `(?i)$search`" } ]
+    },
+    {
+      "type": "logs",
+      "title": "junctura-summarizer",
+      "datasource": { "type": "loki", "uid": "junctura-loki" },
+      "gridPos": { "h": 10, "w": 12, "x": 0, "y": 25 },
+      "id": 12,
+      "options": { "showTime": true, "showLabels": false, "showCommonLabels": false, "wrapLogMessage": true, "prettifyLogMessage": false, "enableLogDetails": true, "dedupStrategy": "none", "sortOrder": "Descending" },
+      "targets": [ { "datasource": { "type": "loki", "uid": "junctura-loki" }, "refId": "A", "editorMode": "code", "queryType": "range", "expr": "{container=\"junctura-summarizer\"} |~ `(?i)$search`" } ]
+    },
+    {
+      "type": "logs",
+      "title": "junctura-web",
+      "datasource": { "type": "loki", "uid": "junctura-loki" },
+      "gridPos": { "h": 10, "w": 12, "x": 12, "y": 25 },
+      "id": 13,
+      "options": { "showTime": true, "showLabels": false, "showCommonLabels": false, "wrapLogMessage": true, "prettifyLogMessage": false, "enableLogDetails": true, "dedupStrategy": "none", "sortOrder": "Descending" },
+      "targets": [ { "datasource": { "type": "loki", "uid": "junctura-loki" }, "refId": "A", "editorMode": "code", "queryType": "range", "expr": "{container=\"junctura-web\"} |~ `(?i)$search`" } ]
+    },
+    {
+      "type": "logs",
+      "title": "ollama-server",
+      "datasource": { "type": "loki", "uid": "junctura-loki" },
+      "gridPos": { "h": 10, "w": 12, "x": 0, "y": 35 },
+      "id": 14,
+      "options": { "showTime": true, "showLabels": false, "showCommonLabels": false, "wrapLogMessage": true, "prettifyLogMessage": false, "enableLogDetails": true, "dedupStrategy": "none", "sortOrder": "Descending" },
+      "targets": [ { "datasource": { "type": "loki", "uid": "junctura-loki" }, "refId": "A", "editorMode": "code", "queryType": "range", "expr": "{container=\"ollama-server\"} |~ `(?i)$search`" } ]
+    },
+    {
+      "type": "logs",
+      "title": "junctura-vllm (LLM backend — vLLM)",
+      "datasource": { "type": "loki", "uid": "junctura-loki" },
+      "gridPos": { "h": 10, "w": 12, "x": 12, "y": 35 },
+      "id": 16,
+      "options": { "showTime": true, "showLabels": false, "showCommonLabels": false, "wrapLogMessage": true, "prettifyLogMessage": false, "enableLogDetails": true, "dedupStrategy": "none", "sortOrder": "Descending" },
+      "targets": [ { "datasource": { "type": "loki", "uid": "junctura-loki" }, "refId": "A", "editorMode": "code", "queryType": "range", "expr": "{container=\"junctura-vllm\"} |~ `(?i)$search`" } ]
+    },
+    {
+      "type": "logs",
+      "title": "glitchtip-worker",
+      "datasource": { "type": "loki", "uid": "junctura-loki" },
+      "gridPos": { "h": 10, "w": 12, "x": 0, "y": 45 },
+      "id": 15,
+      "options": { "showTime": true, "showLabels": false, "showCommonLabels": false, "wrapLogMessage": true, "prettifyLogMessage": false, "enableLogDetails": true, "dedupStrategy": "none", "sortOrder": "Descending" },
+      "targets": [ { "datasource": { "type": "loki", "uid": "junctura-loki" }, "refId": "A", "editorMode": "code", "queryType": "range", "expr": "{container=\"glitchtip-worker\"} |~ `(?i)$search`" } ]
+    },
+    {
+      "type": "row",
+      "title": "Errors & exceptions — junctura stack ($container)",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 55 },
+      "collapsed": false,
+      "id": 102
+    },
+    {
+      "type": "logs",
+      "title": "Errors & exceptions — $container",
+      "datasource": { "type": "loki", "uid": "junctura-loki" },
+      "gridPos": { "h": 12, "w": 24, "x": 0, "y": 56 },
+      "id": 6,
+      "options": { "showTime": true, "showLabels": true, "showCommonLabels": false, "wrapLogMessage": true, "prettifyLogMessage": false, "enableLogDetails": true, "dedupStrategy": "none", "sortOrder": "Descending" },
+      "targets": [ { "datasource": { "type": "loki", "uid": "junctura-loki" }, "refId": "A", "editorMode": "code", "queryType": "range", "expr": "{container=~\"$container\"} |~ `(?i)error|exception|traceback|critical`" } ]
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": ["logs", "junctura", "loki"],
+  "templating": {
+    "list": [
+      {
+        "name": "container",
+        "type": "query",
+        "label": "Container (overview/errors)",
+        "datasource": { "type": "loki", "uid": "junctura-loki" },
+        "definition": "label_values(container)",
+        "query": { "qryType": 1, "query": "label_values(container)", "refId": "LokiVariableQueryEditor-VariableQuery" },
+        "regex": "/^(junctura-(extractor|transcriber|summarizer|vllm|web|postgres|minio|pgbouncer)|ollama-server|glitchtip-(web|worker)|rabbitmq)$/",
+        "refresh": 1,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".+",
+        "current": { "selected": false, "text": ["All"], "value": ["$__all"] }
+      },
+      {
+        "name": "search",
+        "type": "textbox",
+        "label": "Filter (regex)",
+        "query": "",
+        "current": { "selected": false, "text": "", "value": "" }
+      }
+    ]
+  },
+  "time": { "from": "now-6h", "to": "now" },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Logs — junctura",
+  "uid": "junctura-logs",
+  "version": 1
+}

@@ -1,0 +1,250 @@
+# monitoring/prometheus/rules/alerts.yml
+#
+# Alerting rules tailored to the junctura stack.
+# After editing, hot-reload: curl -X POST http://localhost:9090/-/reload
+
+groups:
+
+  # ── Host infrastructure ─────────────────────────────────────────────────────
+  - name: host
+    rules:
+
+      - alert: HighCPUUsage
+        expr: |
+          100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU usage on {{ $labels.instance }}"
+          description: "CPU at {{ $value | printf \"%.1f\" }}% for 5 min (threshold 85%)."
+
+      - alert: HighMemoryUsage
+        expr: |
+          (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 > 90
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High memory usage on {{ $labels.instance }}"
+          description: "Memory at {{ $value | printf \"%.1f\" }}% (threshold 90%)."
+
+      - alert: DiskSpaceLow
+        expr: |
+          (1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} /
+               node_filesystem_size_bytes{fstype!~"tmpfs|overlay"}) * 100 > 80
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Low disk space on {{ $labels.mountpoint }}"
+          description: "{{ $labels.mountpoint }} is {{ $value | printf \"%.1f\" }}% full."
+
+      - alert: ContainerOOMKilled
+        expr: increase(container_oom_events_total[5m]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "OOM kill: {{ $labels.compose_service }}"
+          description: "Container {{ $labels.compose_service }} was OOM-killed. Check memory limits."
+
+  # ── NVIDIA GPU ──────────────────────────────────────────────────────────────
+  # Shared by ollama and media-transcriber. GPU 0.
+  - name: gpu
+    rules:
+
+      - alert: GPUHighTemperature
+        expr: DCGM_FI_DEV_GPU_TEMP > 85
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GPU temperature high: {{ $value }}°C"
+          description: "GPU {{ $labels.gpu }} is running hot. Check cooling / workload."
+
+      - alert: GPUCriticalTemperature
+        expr: DCGM_FI_DEV_GPU_TEMP > 95
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "GPU temperature critical: {{ $value }}°C — thermal throttling likely"
+
+      - alert: GPUMemoryNearFull
+        expr: |
+          DCGM_FI_DEV_FB_USED / DCGM_FI_DEV_FB_FREE * 100 > 90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GPU VRAM above 90%"
+          description: |
+            GPU memory at {{ $value | printf "%.1f" }}%.
+            Ollama model loading or transcription batch size may be too large.
+
+      - alert: GPUHighPowerDraw
+        # Adjust the threshold (W) to your GPU's TDP
+        expr: DCGM_FI_DEV_POWER_USAGE > 300
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GPU sustained high power draw: {{ $value | printf \"%.0f\" }}W"
+
+  # ── RabbitMQ ────────────────────────────────────────────────────────────────
+  - name: rabbitmq
+    rules:
+
+      - alert: RabbitMQDown
+        expr: up{job="rabbitmq"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "RabbitMQ (media-processing-broker) is unreachable"
+          description: "Prometheus cannot scrape :15692. The broker may be down or the plugin is not enabled."
+
+      - alert: RabbitMQQueueDepthHigh
+        # Fires per queue — useful for spotting which processing stage is backed up
+        expr: rabbitmq_queue_messages{vhost="junctura_mq"} > 500
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Queue backlog: {{ $labels.queue }}"
+          description: "{{ $labels.queue }} has {{ $value }} messages. Consumer throughput may be lagging."
+
+      - alert: RabbitMQQueueDepthCritical
+        expr: rabbitmq_queue_messages{vhost="junctura_mq"} > 2000
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Queue critically backed up: {{ $labels.queue }}"
+
+      - alert: RabbitMQNoConsumers
+        expr: |
+          rabbitmq_queue_consumers{vhost="junctura_mq"} == 0
+          and rabbitmq_queue_messages{vhost="junctura_mq"} > 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "No consumers on {{ $labels.queue }}"
+          description: "Queue has {{ $value }} messages but zero consumers. A processing service may have crashed."
+
+      - alert: RabbitMQHighUnackedMessages
+        expr: rabbitmq_queue_messages_unacked{vhost="junctura_mq"} > 200
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High unacked message count: {{ $labels.queue }}"
+          description: "{{ $value }} messages delivered but not acknowledged — consumers may be stuck."
+
+      - alert: RabbitMQMemoryHigh
+        expr: |
+          rabbitmq_process_resident_memory_bytes /
+          rabbitmq_resident_memory_limit_bytes * 100 > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "RabbitMQ memory above 80% of its limit"
+
+  # ── Ollama ──────────────────────────────────────────────────────────────────
+  - name: ollama
+    rules:
+
+      - alert: OllamaDown
+        expr: up{job="ollama"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Ollama server is unreachable"
+          description: "Cannot scrape ollama:11434. The summarizer and any LLM calls will fail."
+
+      - alert: OllamaHighP95Latency
+        expr: |
+          histogram_quantile(0.95,
+            rate(ollama_request_duration_seconds_bucket[5m])
+          ) > 30
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Ollama p95 latency > 30s"
+          description: "p95 is {{ $value | printf \"%.1f\" }}s. Check GPU load and active model size."
+
+      - alert: OllamaRequestQueueBuildup
+        expr: ollama_active_requests > 5
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} concurrent Ollama requests for 3 min"
+          description: "With a single GPU this will serialise quickly. Consider request throttling upstream."
+
+  # ── Processing services ─────────────────────────────────────────────────────
+  - name: processing-services
+    rules:
+
+      - alert: MediaExtractorDown
+        expr: up{job="media-extractor"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "media-extractor is unreachable"
+
+      - alert: MediaTranscriberDown
+        expr: up{job="media-transcriber"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "media-transcriber is unreachable"
+
+      - alert: MediaSummarizerDown
+        expr: up{job="media-summarizer"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "media-summarizer is unreachable"
+
+      - alert: ProcessingHighErrorRate
+        # Requires http_requests_total from custom_metrics.py
+        expr: |
+          rate(http_requests_total{job=~"media-.*", status=~"5.."}[5m]) /
+          rate(http_requests_total{job=~"media-.*"}[5m]) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Error rate > 5% on {{ $labels.service }}"
+          description: "Error rate is {{ $value | printf \"%.2f\" }} over the last 5 min."
+
+      - alert: ProcessingHighLatency
+        # Requires http_request_duration_seconds from custom_metrics.py
+        expr: |
+          histogram_quantile(0.95,
+            rate(http_request_duration_seconds_bucket{job=~"media-.*"}[5m])
+          ) > 60
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "p95 processing latency > 60s on {{ $labels.service }}"
+          description: "Media processing is slow — check GPU availability and queue depth."
+
+      - alert: ProcessingQueueBacklog
+        # Requires data_processing_queue_depth gauge from custom_metrics.py
+        expr: data_processing_queue_depth{job=~"media-.*"} > 50
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Processing queue backlog on {{ $labels.service }}"
+          description: "Queue depth is {{ $value }} items. Pipeline may be stalling."

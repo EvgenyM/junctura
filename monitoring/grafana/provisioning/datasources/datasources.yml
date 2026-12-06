@@ -1,0 +1,31 @@
+# monitoring/grafana/provisioning/datasources/prometheus.yml
+apiVersion: 1
+
+# Drop any pre-existing by-name datasource before re-creating it. Required
+# because Grafana provisioning looks up datasources by uid: introducing an
+# explicit `uid:` on a datasource that was previously provisioned without
+# one makes the lookup miss and crash-loops with "data source not found".
+# No-op on a fresh Grafana (nothing to delete).
+deleteDatasources:
+  - name: Loki
+    orgId: 1
+
+datasources:
+  - name: Loki
+    type: loki
+    uid: junctura-loki
+    access: proxy
+    url: http://loki:3100
+    isDefault: false
+    editable: false
+
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    jsonData:
+      timeInterval: "15s"
+      httpMethod: POST
+      prometheusDataplane: false
+    editable: false

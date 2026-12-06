@@ -1,0 +1,341 @@
+# docker-compose.monitoring.yml
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d
+#
+# Self-contained — no manual steps needed before running.
+
+services:
+
+  # ---------------------------------------------------------------------------
+  # RabbitMQ override — enables the Prometheus plugin from first boot by
+  # mounting enabled_plugins to /tmp (guaranteed to exist in the container)
+  # and pointing RABBITMQ_ENABLED_PLUGINS_FILE there.
+  # Merges with the service definition in docker-compose.yml.
+  # ---------------------------------------------------------------------------
+  media-processing-broker:
+    environment:
+      - RABBITMQ_ENABLED_PLUGINS_FILE=/tmp/enabled_plugins
+    volumes:
+      - ./monitoring/rabbitmq/enabled_plugins:/tmp/enabled_plugins:ro
+    ports:
+      - "15692:15692"                   # Prometheus scrape port (plugin default)
+
+  # ---------------------------------------------------------------------------
+  # Prometheus
+  # extra_hosts injects "dockerhost" → the Docker host's IP automatically,
+  # resolving the node-exporter target without any manual IP lookup.
+  # ---------------------------------------------------------------------------
+  prometheus:
+    image: prom/prometheus:v2.52.0
+    container_name: prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/tmp/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --web.enable-lifecycle
+      - --web.enable-admin-api
+    volumes:
+      - ./monitoring/prometheus:/tmp/prometheus:ro
+      - prometheus_data:/prometheus
+    extra_hosts:
+      - "dockerhost:host-gateway"       # resolves to the host's IP on any machine
+    ports:
+      - "9090:9090"
+    networks:
+      - mqnet
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9090/-/healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # ---------------------------------------------------------------------------
+  # Alertmanager
+  # ---------------------------------------------------------------------------
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: alertmanager
+    restart: unless-stopped
+    # Alertmanager does not expand env vars in its YAML. Write SLACK_WEBHOOK_URL
+    # to /tmp/slack_webhook_url at startup; the config references it via
+    # api_url_file (re-read at notification time, so an empty URL just no-ops).
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        printf '%s' "$${SLACK_WEBHOOK_URL:-}" > /tmp/slack_webhook_url
+        exec /bin/alertmanager --config.file=/tmp/alertmanager/alertmanager.yml --storage.path=/alertmanager
+    environment:
+      - SLACK_WEBHOOK_URL
+    volumes:
+      - ./monitoring/alertmanager:/tmp/alertmanager:ro
+      - alertmanager_data:/alertmanager
+    ports:
+      - "9093:9093"
+    networks:
+      - mqnet
+
+  # ---------------------------------------------------------------------------
+  # Grafana
+  # ---------------------------------------------------------------------------
+  grafana:
+    image: grafana/grafana:12.4.2
+    container_name: grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER:
+      GF_SECURITY_ADMIN_PASSWORD:
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_FEATURE_TOGGLES_ENABLE: publicDashboards
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/grafana.ini:/etc/grafana/grafana.ini:ro
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    networks:
+      - mqnet
+    depends_on:
+      prometheus:
+        condition: service_healthy
+
+  # ---------------------------------------------------------------------------
+  # node-exporter — must run on host network to read hardware counters.
+  # Prometheus reaches it via the 'dockerhost' extra_host alias above.
+  # ---------------------------------------------------------------------------
+  node-exporter:
+    image: prom/node-exporter:v1.8.1
+    container_name: node-exporter
+    restart: unless-stopped
+    pid: host
+    command:
+      - --path.rootfs=/host
+      - --collector.filesystem.mount-points-exclude=^/(sys|proc|dev|run)($|/)
+    volumes:
+      - /:/host:ro,rslave
+    networks:
+      - mqnet
+
+  # ---------------------------------------------------------------------------
+  # Ollama exporter — polls /api/tags and /api/ps, exposes Prometheus metrics
+  # ---------------------------------------------------------------------------
+  ollama-exporter:
+    build:
+      context: ./monitoring/ollama-exporter
+      dockerfile: Dockerfile
+    container_name: ollama-exporter
+    restart: unless-stopped
+    ports:
+      - "9000:9000"
+    networks:
+      - mqnet
+    depends_on:
+      - prometheus
+
+  # ---------------------------------------------------------------------------
+  # cAdvisor — per-container CPU / mem / net / I/O
+  # ---------------------------------------------------------------------------
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: cadvisor
+    restart: unless-stopped
+    privileged: true
+    devices:
+      - /dev/kmsg
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+    ports:
+      - "8080:8080"
+    networks:
+      - mqnet
+
+  # ---------------------------------------------------------------------------
+  # DCGM Exporter — NVIDIA GPU metrics for ollama + media-transcriber.
+  # Requires the NVIDIA container toolkit on the host.
+  # Remove this block if GPU telemetry is not needed.
+  # ---------------------------------------------------------------------------
+  dcgm-exporter:
+    image: nvcr.io/nvidia/k8s/dcgm-exporter:3.3.5-3.4.0-ubuntu22.04
+    container_name: dcgm-exporter
+    restart: unless-stopped
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=0
+    cap_add:
+      - SYS_ADMIN
+    ports:
+      - "9400:9400"
+    networks:
+      - mqnet
+
+  # ---------------------------------------------------------------------------
+  # Loki — log aggregation backend
+  # ---------------------------------------------------------------------------
+  loki:
+    image: grafana/loki:3.1.0
+    container_name: loki
+    restart: unless-stopped
+    command: -config.file=/etc/loki/loki.yml
+    volumes:
+      - ./monitoring/loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki_data:/loki
+    ports:
+      - "3100:3100"
+    networks:
+      - mqnet
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3100/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # ---------------------------------------------------------------------------
+  # Promtail — log collector, scrapes Docker container logs → Loki
+  # ---------------------------------------------------------------------------
+  promtail:
+    image: grafana/promtail:3.1.0
+    container_name: promtail
+    restart: unless-stopped
+    command: -config.file=/etc/promtail/promtail.yml
+    volumes:
+      - ./monitoring/promtail/promtail.yml:/etc/promtail/promtail.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+    networks:
+      - mqnet
+    depends_on:
+      loki:
+        condition: service_healthy
+
+  # ---------------------------------------------------------------------------
+  # GlitchTip — self-hosted Sentry-compatible error tracking
+  # First boot is fully automated: glitchtip-bootstrap registers the superuser
+  # if missing, creates the org/team/project, and writes the DSN to a shared
+  # volume that workers + Django mount RO. Re-runs are idempotent. See
+  # docs/MONITORING.md for the manual-override DSN path.
+  # ---------------------------------------------------------------------------
+  glitchtip-db:
+    image: postgres:16
+    container_name: glitchtip-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: glitchtip
+      POSTGRES_USER: glitchtip
+      POSTGRES_PASSWORD: ${GLITCHTIP_DB_PASSWORD}
+    volumes:
+      - glitchtip_db_data:/var/lib/postgresql/data
+    networks:
+      - mqnet
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U glitchtip"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  glitchtip-redis:
+    image: redis:7
+    container_name: glitchtip-redis
+    restart: unless-stopped
+    networks:
+      - mqnet
+
+  glitchtip-migrate:
+    image: glitchtip/glitchtip
+    container_name: glitchtip-migrate
+    restart: "no"
+    command: ./bin/run-migrate.sh
+    depends_on:
+      glitchtip-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://glitchtip:${GLITCHTIP_DB_PASSWORD}@glitchtip-db/glitchtip
+      SECRET_KEY: ${GLITCHTIP_SECRET_KEY}
+    networks:
+      - mqnet
+
+  glitchtip-web:
+    image: glitchtip/glitchtip
+    container_name: glitchtip-web
+    restart: unless-stopped
+    depends_on:
+      glitchtip-migrate:
+        condition: service_completed_successfully
+      glitchtip-redis:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgresql://glitchtip:${GLITCHTIP_DB_PASSWORD}@glitchtip-db/glitchtip
+      REDIS_URL: redis://glitchtip-redis:6379/0
+      SECRET_KEY: ${GLITCHTIP_SECRET_KEY}
+      PORT: 8989
+      EMAIL_URL: consolemail://
+      GLITCHTIP_DOMAIN: http://localhost:8989
+      ENABLE_USER_REGISTRATION: "true"
+    ports:
+      - "8989:8989"
+    networks:
+      - mqnet
+    healthcheck:
+      # TCP-only: confirms gunicorn is listening. Bootstrap polls /api/0/
+      # itself for full app-readiness — keeping the healthcheck lightweight
+      # avoids false unhealthies during slow Django warmups.
+      test: ["CMD-SHELL", "python3 -c 'import socket,sys; s=socket.socket(); s.settimeout(3); s.connect((\"127.0.0.1\", 8989)); s.close()'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  glitchtip-worker:
+    image: glitchtip/glitchtip
+    container_name: glitchtip-worker
+    restart: unless-stopped
+    command: ./bin/run-celery-with-beat.sh
+    depends_on:
+      glitchtip-migrate:
+        condition: service_completed_successfully
+      glitchtip-redis:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgresql://glitchtip:${GLITCHTIP_DB_PASSWORD}@glitchtip-db/glitchtip
+      REDIS_URL: redis://glitchtip-redis:6379/0
+      SECRET_KEY: ${GLITCHTIP_SECRET_KEY}
+    networks:
+      - mqnet
+
+  glitchtip-bootstrap:
+    # One-shot: registers the superuser if missing, ensures org/team/project
+    # exist, fetches the project DSN, writes it to /run/glitchtip/dsn on the
+    # shared `glitchtip_dsn` volume that workers + Django mount RO. Idempotent.
+    image: python:3.12-alpine
+    container_name: glitchtip-bootstrap
+    restart: "no"
+    depends_on:
+      glitchtip-web:
+        condition: service_healthy
+    environment:
+      GLITCHTIP_URL: http://glitchtip-web:8989
+      GLITCHTIP_BOOTSTRAP_EMAIL: ${GLITCHTIP_BOOTSTRAP_EMAIL}
+      GLITCHTIP_BOOTSTRAP_PASSWORD: ${GLITCHTIP_BOOTSTRAP_PASSWORD}
+      GLITCHTIP_BOOTSTRAP_ORG: ${GLITCHTIP_BOOTSTRAP_ORG:-junctura}
+      GLITCHTIP_BOOTSTRAP_TEAM: ${GLITCHTIP_BOOTSTRAP_TEAM:-pipeline}
+      GLITCHTIP_BOOTSTRAP_PROJECT: ${GLITCHTIP_BOOTSTRAP_PROJECT:-junctura}
+      GLITCHTIP_DSN_FILE: /run/glitchtip/dsn
+    volumes:
+      - ./scripts/glitchtip_bootstrap.py:/usr/local/bin/glitchtip_bootstrap.py:ro
+      - glitchtip_dsn:/run/glitchtip
+    command: ["python3", "/usr/local/bin/glitchtip_bootstrap.py"]
+    networks:
+      - mqnet
+
+volumes:
+  prometheus_data:
+  grafana_data:
+  alertmanager_data:
+  loki_data:
+  glitchtip_db_data:
+  glitchtip_dsn:

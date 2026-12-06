@@ -1,0 +1,11 @@
+venv*/
+#venv-whisper/
+logs/
+tests/
+data/
+.git/
+_local/
+env/
+.claude/
+extractors/ytdl/cookies/.cookies
+extractors/ytdl/cookies/cookies.gpg

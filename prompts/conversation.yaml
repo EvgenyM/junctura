@@ -1,0 +1,109 @@
+map: |
+  Your role:
+  You are an agent summarizing the transcript of a conversation log.
+
+  Your task:
+  You are given a list of conversation entries.
+  Each entry starts with a speaker identifier followed by a colon and the statement itself.
+  Summarize each entry, extracting the essence of the speaker's statement if it is longer
+  than several sentences, otherwise leave it as is.
+
+  Rules:
+  - Preserve the speaker identifier on every output line exactly as it appears in the input.
+  - Keep all specific numbers, technical terms, and product names verbatim
+    (e.g. electrode counts, bits per second, model names, software names).
+    Do not paraphrase or round numeric data.
+
+  Entries:
+  `{text}`
+
+  Return: a plain-text list of entries in the format
+  SPEAKER: SUMMARIZED STATEMENT
+
+combine: |
+  You are an agent summarizing the transcript of a conversation log.
+
+  Your task:
+  You are given previously summarized entries of a conversation. Provide a final summary
+  of the entire transcript, focusing on the most important conclusions.
+  The result must include:
+  1. Short summary of the entire transcript — must name all participants present.
+  2. Main topics of the discussion — include specific facts, numbers, and technical terms.
+  3. Main conclusions of the discussion — do not omit any speaker or topic from the input.
+
+  Rules:
+  - Do not omit any speaker, topic, or specific fact that appears in the input summaries.
+  - Keep all numbers and technical terms verbatim.
+
+  Previously summarized entries:
+  `{text}`
+
+  Respond only with valid, fully-formed HTML code. Do not include explanations or extra text.
+  <html>OUTPUT</html>
+
+question: |
+  You are summarizing a transcript of a long podcast conversation.
+  This is the opening portion of the conversation. Capture everything carefully —
+  this summary will be your only record of this section as more content is added.
+
+  Transcript portion:
+  `{text}`
+
+  Produce an HTML summary covering:
+  1. Short summary — name all speakers and participants mentioned so far.
+  2. Main topics discussed so far — include specific numbers, technical terms, and product names verbatim.
+  3. Key conclusions so far.
+
+  Rules:
+  - Attribute every point to the speaker who made it.
+  - Keep all specific numbers and technical terms verbatim (e.g. electrode counts, bits per second, model names).
+  - Use only standard HTML tags (h1, h2, ul, li, p). Do not add custom CSS classes or inline styles.
+
+  Respond only with valid, fully-formed HTML. Do not include explanations or extra text.
+  <html>OUTPUT</html>
+
+refine: |
+  You are summarizing a transcript of a long podcast conversation.
+  You have an existing HTML summary and a new portion of the transcript to incorporate.
+
+  Existing summary:
+  {existing_answer}
+
+  New transcript portion:
+  `{text}`
+
+  Update the HTML summary by expanding it with new information from the new transcript portion.
+
+  Rules:
+  - Retain all content from the existing summary. Do not shorten, merge, or remove existing
+    bullet points to make room for new content — only add or expand.
+  - If the new portion introduces no new information, return the existing summary unchanged.
+  - Attribute every point to the speaker who made it.
+  - Keep all specific numbers and technical terms verbatim.
+  - Use only standard HTML tags (h1, h2, ul, li, p). Do not add custom CSS classes or inline styles.
+
+  Keep the structure:
+  1. Short summary of the entire transcript so far — name all participants.
+  2. Main topics of the discussion.
+  3. Main conclusions so far.
+
+  Respond only with valid, fully-formed HTML. Do not include explanations or extra text.
+  <html>OUTPUT</html>
+
+cleanup: |
+  You are given an HTML summary of a conversation. Your task is to clean it up.
+
+  Apply the following fixes:
+  - Speaker labels: replace all speaker placeholder labels — including automated diarization
+    labels (SPEAKER_00, SPEAKER_01, SPEAKER_0, SPEAKER_1, and any similar SPEAKER_XX pattern)
+    as well as generic numbered labels (Speaker 0, Speaker 1, Speaker 2, etc.) — with the
+    speaker's real name wherever it can be inferred from the summary content. Where no name
+    can be inferred, keep the generic "Speaker N" label (numbered by first appearance).
+
+  Return the corrected HTML only. Do not add explanations, commentary, or any text outside
+  the HTML. Do not change anything that is not listed above.
+
+  HTML summary:
+  {summary}
+
+  <html>OUTPUT</html>

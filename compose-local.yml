@@ -1,0 +1,84 @@
+# compose-local.yml — CPU-only overlay for dev boxes without an NVIDIA GPU
+# (Apple Silicon Macs etc.). Driven by scripts/local.sh — see README
+# "Local dev stack (no NVIDIA GPU)".
+#
+# Layered on compose-dev.yml only. docker-compose.monitoring.yml is left out
+# (its DCGM exporter needs the NVIDIA runtime), so this file also stands in
+# for the one thing from it the core services reference: the glitchtip_dsn
+# volume.
+#
+# Scope: the summarize path — broker, postgres, pgbouncer, junctura-web,
+# media-summarizer. MinIO is left out: the summarize path stores no blobs
+# (the summarizer's model-cache pull/push to it fails soft), and the
+# minio/minio + minio/mc images are no longer published on Docker Hub
+# (see docs/TODO.md). The summarizer reaches an OpenAI-compatible
+# LLM server on the host (oMLX, LM Studio, llama.cpp server, ...) through its
+# existing vLLM code path. Extractor + transcriber are not part of the local
+# stack yet — see docs/TODO.md.
+#
+# Not part of the render_arch / launch-inventory sources: it describes a dev
+# convenience, not the deployed topology.
+
+services:
+  media-processing-broker:
+    environment:
+      # The full stack relies on the image's guest/guest default; locally
+      # the broker takes the generated BROKER_* credentials instead.
+      - RABBITMQ_DEFAULT_USER=${BROKER_USER}
+      - RABBITMQ_DEFAULT_PASS=${BROKER_PW}
+    # Loopback only — a laptop on shared Wi-Fi shouldn't expose AMQP or the
+    # management UI (Docker Desktop publishes on 0.0.0.0 by default).
+    ports: !override
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+
+  junctura-web:
+    ports: !override
+      - "127.0.0.1:8000:8000"
+    # Drops glitchtip-bootstrap (monitoring stack) and minio (not started).
+    depends_on: !override
+      pgbouncer:
+        condition: service_healthy
+      media-processing-broker:
+        condition: service_healthy
+
+  # Extractor + transcriber aren't started locally, but compose validates
+  # every service's depends_on, and glitchtip-bootstrap only exists in the
+  # monitoring file — so their dependency lists are trimmed here too.
+  media-extractor:
+    depends_on: !override
+      media-processing-broker:
+        condition: service_healthy
+      junctura-web:
+        condition: service_healthy
+
+  media-transcriber:
+    depends_on: !override
+      media-processing-broker:
+        condition: service_healthy
+      junctura-web:
+        condition: service_healthy
+
+  media-summarizer:
+    # No NVIDIA device reservation — the LLM runs on the host.
+    deploy: !reset null
+    # The summarizer's "vLLM" backend is really "any OpenAI-compatible
+    # /v1/chat/completions server" — named after what production runs. The
+    # host server (oMLX etc.) goes through it; LOCAL_LLM_* map onto its
+    # VLLM_* knobs so the local config never has to say "vLLM".
+    environment:
+      - USE_VLLM_BACKEND=True
+      - VLLM_ENDPOINT=${LOCAL_LLM_ENDPOINT}
+      - VLLM_MODEL=${LOCAL_LLM_MODEL}
+      - VLLM_MODEL_MAX_CONTEXT_SIZE=${LOCAL_LLM_CONTEXT}
+      - VLLM_API_KEY=${LOCAL_LLM_API_KEY}
+    depends_on: !override
+      media-processing-broker:
+        condition: service_healthy
+      junctura-web:
+        condition: service_healthy
+
+volumes:
+  # Declared by docker-compose.monitoring.yml in the full stack. Locally it
+  # stays empty: resolve_glitchtip_dsn() finds no DSN and Sentry stays off.
+  glitchtip_dsn:

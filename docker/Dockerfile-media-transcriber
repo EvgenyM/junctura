@@ -1,0 +1,34 @@
+FROM nvidia/cuda:12.8.0-runtime-ubuntu24.04
+# Downgrade alternative nvcr.io/nvidia/cuda:11.8.0-runtime-ubuntu22.04
+
+ENV FORCE_CUDA="1"
+ENV PYTHONPATH=.
+
+# Setting noninteractive build, setting up tzdata and configuring timezones
+ENV DEBIAN_FRONTEND=noninteractive
+ENV TZ=Europe/Berlin
+RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+
+RUN apt-get update  \
+    && apt-get install -y screen vim git-lfs vim wget git python3.12-venv ffmpeg \
+    && apt-get clean  \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install and upgrade Python package manager (pip)
+RUN apt-get update && apt-get install python3-pip -y
+
+# Install the requirements
+WORKDIR /workspace
+COPY ../requirements/transcriber.txt /workspace
+
+# BuildKit cache mount keeps the pip wheel cache across failed RUN retries —
+# the CUDA wheels are multi-GB and easy to lose to a single network blip.
+# Generous --timeout/--retries so big-wheel reads don't trip on small stalls.
+RUN --mount=type=cache,target=/root/.cache/pip \
+    [ "/bin/bash", "-c", "python3 -m venv venv-transcribe; source venv-transcribe/bin/activate; pip install --timeout 300 --retries 10 -r transcriber.txt" ]
+
+
+# Copying the required codebase
+COPY .. /workspace
+
+CMD ["/bin/bash", "-c", "source venv-transcribe/bin/activate; PYTHONPATH=. python3 scripts/model_cache.py pull transcriber/huggingface /root/.cache/huggingface; PYTHONPATH=. python3 scripts/model_cache.py pull transcriber/torch /root/.cache/torch; PYTHONPATH=. PYTHONUNBUFFERED=1 python3 queues/transcriber_queue_handler.py"]

@@ -1,0 +1,72 @@
+Transcriber batch_size GPU benchmark
+Run: 20260405_214017
+Video: https://www.youtube.com/watch?v=Kbk9BiPhm7o
+vLLM: running
+
+
+=================================================================
+ bs=4 — GPU memory peaks (MiB, all processes incl. vLLM)
+=================================================================
+Stage                    Peak total MiB   Peak proc MiB
+---------------------- ---------------- ---------------
+transcribe_load                   17836            1438
+transcribe                        19236            2838
+transcribe_release                17256             858
+align_load                        16884             486
+align                             18180            1782
+align_release                     18112            1714
+diarize_load                      17286             888
+diarize                           19282            2884
+
+  Status: OK
+
+=================================================================
+ bs=8 — GPU memory peaks (MiB, all processes incl. vLLM)
+=================================================================
+Stage                    Peak total MiB   Peak proc MiB
+---------------------- ---------------- ---------------
+transcribe_load                   17836            1438
+transcribe                        20132            3734
+transcribe_release                17276             878
+align_load                        17164             766
+align                             18180            1782
+align_release                     18112            1714
+diarize_load                      17286             888
+diarize                           19282            2884
+
+  Status: OK
+
+=================================================================
+ bs=16 — GPU memory peaks (MiB, all processes incl. vLLM)
+=================================================================
+Stage                    Peak total MiB   Peak proc MiB
+---------------------- ---------------- ---------------
+transcribe_load                   17836            1438
+transcribe                        22020            5622
+align_load                        16884             486
+align                             18180            1782
+diarize_load                      17286             888
+diarize                           19282            2884
+diarize_release                   19262            2864
+
+  Status: OK
+
+=================================================================
+ bs=32 — GPU memory peaks (MiB, all processes incl. vLLM)
+=================================================================
+Stage                    Peak total MiB   Peak proc MiB
+---------------------- ---------------- ---------------
+transcribe_load                   17836            1438
+transcribe                        18230            1832
+
+  Status: OOM — bs=32 is not safe with vLLM running
+
+=================================================================
+ bs=48 — GPU memory peaks (MiB, all processes incl. vLLM)
+=================================================================
+Stage                    Peak total MiB   Peak proc MiB
+---------------------- ---------------- ---------------
+transcribe_load                   17836            1438
+transcribe                        18244            1846
+
+  Status: OOM — bs=48 is not safe with vLLM running

@@ -1,0 +1,57 @@
+# compose-vllm.yml
+#
+# vLLM inference overlay — adds the vLLM server to the junctura stack.
+#
+# Usage (via start.sh):
+#   ./start.sh vllm          — start full stack including vLLM
+#   ./start.sh vllm restart  — restart full stack including vLLM
+#   ./start.sh vllm down     — stop full stack including vLLM
+#
+# VLLM_MODEL, VLLM_MODEL_MAX_CONTEXT_SIZE, and HF_TOKEN are injected
+# into .env by start.sh from env/secrets.env when running in vllm mode.
+
+services:
+  media-summarizer:
+    environment:
+      - USE_VLLM_BACKEND=${USE_VLLM_BACKEND}
+      - VLLM_ENDPOINT=${VLLM_ENDPOINT}
+      - VLLM_MODEL=${VLLM_MODEL}
+      - VLLM_MODEL_MAX_CONTEXT_SIZE=${VLLM_MODEL_MAX_CONTEXT_SIZE}
+      - VLLM_MODEL_TEMPERATURE=${VLLM_MODEL_TEMPERATURE:-0}
+      - VLLM_API_KEY
+    depends_on:
+      vllm:
+        condition: service_healthy
+
+  vllm:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile-media-vllm
+    container_name: junctura-vllm
+    command: >
+      --model ${VLLM_MODEL}
+      --max-model-len ${VLLM_MODEL_MAX_CONTEXT_SIZE}
+      ${VLLM_EXTRA_ARGS:-}
+    environment:
+      - HUGGING_FACE_HUB_TOKEN=${HF_TOKEN}
+      - VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS=${VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS}
+      - VLLM_LOGGING_LEVEL=${VLLM_LOGGING_LEVEL:-INFO}
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - ${HOME}/.cache/huggingface:/root/.cache/huggingface
+    ipc: host
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - capabilities: [gpu]
+              device_ids: ['0']
+    restart: unless-stopped
+    networks:
+      - mqnet

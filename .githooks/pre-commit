@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Block commits that leave auto-generated architecture docs stale.
+# Each gate fires only when its source file is staged — other commits
+# pass through.
+set -euo pipefail
+
+staged="$(git diff --cached --name-only --diff-filter=ACMR)"
+
+# --- ERD gate (data-model) ------------------------------------------------
+if printf '%s\n' "$staged" | grep -qx 'web/core/models.py'; then
+    if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qx 'junctura-web'; then
+        echo "pre-commit: junctura-web container isn't running; cannot verify ERD." >&2
+        echo "  Bring the stack up (./start.sh vllm) and retry, or bypass with" >&2
+        echo "  'git commit --no-verify' if you've already verified manually." >&2
+        exit 1
+    fi
+    if ! ./scripts/render_erd.sh --check; then
+        echo "pre-commit: ERD is stale. Regenerate and stage it:" >&2
+        echo "  ./scripts/render_erd.sh && git add docs/architecture/data-model.md" >&2
+        exit 1
+    fi
+fi
+
+# --- Service-topology gate (architecture) ---------------------------------
+# render_arch needs `docker compose config` (no stack-up requirement) and
+# the `minlag/mermaid-cli` image to render the SVG. Triggered by any of
+# the compose files the renderer reads.
+if printf '%s\n' "$staged" | grep -qE '^(compose-dev\.yml|compose-vllm\.yml|docker-compose\.monitoring\.yml)$'; then
+    if ! ./scripts/render_arch.sh --check; then
+        echo "pre-commit: service-topology artifacts are stale. Regenerate and stage:" >&2
+        echo "  ./scripts/render_arch.sh && git add docs/architecture/services.md docs/architecture/services.svg" >&2
+        exit 1
+    fi
+fi
+
+# --- Launch-inventory gate ------------------------------------------------
+# Auto-generated section of docs/architecture/launch-inventory.md is
+# parsed from start.sh + .sops.yaml + the compose files. Pure host-side
+# (no Docker, no stack-up requirement). Fires when any of those source
+# files — or the renderer itself — is staged.
+if printf '%s\n' "$staged" | grep -qE '^(start\.sh|\.sops\.yaml|compose-dev\.yml|compose-vllm\.yml|docker-compose\.monitoring\.yml|scripts/render_launch_inventory\.py)$'; then
+    if ! python3 scripts/render_launch_inventory.py --check; then
+        echo "pre-commit: launch inventory is stale. Regenerate and stage:" >&2
+        echo "  python3 scripts/render_launch_inventory.py && git add docs/architecture/launch-inventory.md" >&2
+        exit 1
+    fi
+fi

@@ -1,0 +1,236 @@
+# monitoring/prometheus/prometheus.yml
+#
+# Hot-reload after any edit (no restart needed):
+#   curl -X POST http://localhost:9090/-/reload
+
+global:
+  scrape_interval:     15s
+  evaluation_interval: 15s
+  external_labels:
+    stack: junctura
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+rule_files:
+  - /tmp/prometheus/rules/*.yml
+
+# ── Note on node-exporter target address ─────────────────────────────────────
+# node-exporter runs with network_mode: host, so it is NOT reachable via the
+# mqnet DNS names.  You need the mqnet bridge gateway IP instead, which is the
+# first address in the subnet Docker assigned to mqnet.
+#
+# Find it with:
+#   docker network inspect mqnet --format '{{range .IPAM.Config}}{{.Gateway}}{{end}}'
+# Typically 172.x.x.1.  Replace the placeholder below.
+# On macOS / Docker Desktop you can use host.docker.internal instead.
+# ─────────────────────────────────────────────────────────────────────────────
+
+scrape_configs:
+
+  # Prometheus self-monitoring
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # ── Ollama ─────────────────────────────────────────────────────────────────
+  # Ollama v0.18.2 does not expose a /metrics endpoint — covered by cAdvisor
+  # (container_cpu_usage_seconds_total, container_memory_usage_bytes) and
+  # DCGM exporter (GPU utilisation, VRAM, power draw) instead.
+  # Re-add this job if you upgrade Ollama to a version that supports it.
+
+  # ── Ollama exporter ────────────────────────────────────────────────────────
+  # Sidecar exporter that polls /api/tags and /api/ps.
+  # Key metrics:
+  #   ollama_up                       – server reachability
+  #   ollama_models_total             – number of pulled models
+  #   ollama_model_size_bytes         – on-disk size per model
+  #   ollama_running_models_total     – models currently in VRAM
+  #   ollama_running_model_size_bytes – VRAM consumed per running model
+  #   ollama_model_expires_seconds    – keep-alive expiry timestamp per model
+  - job_name: ollama
+    static_configs:
+      - targets: ["ollama-exporter:9000"]
+
+  # ── RabbitMQ ───────────────────────────────────────────────────────────────
+  # Service name: media-processing-broker  |  container: rabbitmq
+  # Vhost: junctura_mq
+  #
+  # Enable plugin once (survives container restarts):
+  #   docker exec rabbitmq rabbitmq-plugins enable rabbitmq_prometheus
+  #
+  # The plugin exposes aggregate metrics on :15692/metrics.
+  # Per-object (per-queue) metrics are on :15692/metrics/per-object —
+  # kept separate to avoid label-cardinality explosion if queue count grows.
+  #
+  # Key aggregate metrics:
+  #   rabbitmq_queue_messages                  – ready + unacked
+  #   rabbitmq_queue_messages_ready            – ready to be delivered
+  #   rabbitmq_queue_messages_unacked          – delivered but not acked
+  #   rabbitmq_channel_consumers               – active consumers
+  #   rabbitmq_connections                     – open AMQP connections
+  #   rabbitmq_process_resident_memory_bytes   – broker memory footprint
+  - job_name: rabbitmq
+    static_configs:
+      - targets: ["media-processing-broker:15692"]
+    metrics_path: /metrics
+
+  - job_name: rabbitmq-per-object
+    static_configs:
+      - targets: ["media-processing-broker:15692"]
+    metrics_path: /metrics/per-object
+    # Filter to the junctura_mq vhost only so unrelated system queues
+    # don't inflate your dashboards.
+    params:
+      vhost: ["junctura_mq"]
+
+  # ── media-extractor ────────────────────────────────────────────────────────
+  # Service name: media-extractor  |  container: junctura-extractor
+  # This service has no exposed ports, but Prometheus reaches it by service
+  # name within mqnet.  The /metrics endpoint is added via custom_metrics.py
+  # (see that file for the FastAPI / Flask integration).
+  # Adjust the port to whatever your extractor API listens on.
+  - job_name: media-extractor
+    static_configs:
+      - targets: ["media-extractor:8000"]
+    metrics_path: /metrics
+    relabel_configs:
+      - target_label: service
+        replacement: media-extractor
+
+  # ── media-transcriber ──────────────────────────────────────────────────────
+  # Service name: media-transcriber  |  container: junctura-transcriber
+  # GPU-bound service — DCGM exporter provides the GPU side;
+  # this job captures application-level metrics (queue depth, latency, etc.)
+  - job_name: media-transcriber
+    scrape_interval: 5s
+    static_configs:
+      - targets: ["media-transcriber:8000"]
+    metrics_path: /metrics
+    relabel_configs:
+      - target_label: service
+        replacement: media-transcriber
+
+  # ── media-summarizer ───────────────────────────────────────────────────────
+  # Service name: media-summarizer  |  container: junctura-summarizer
+  - job_name: media-summarizer
+    static_configs:
+      - targets: ["media-summarizer:8000"]
+    metrics_path: /metrics
+    relabel_configs:
+      - target_label: service
+        replacement: media-summarizer
+
+  # ── vLLM ───────────────────────────────────────────────────────────────────
+  # Key metrics:
+  #   vllm:num_requests_running        – requests currently in execution
+  #   vllm:num_requests_waiting        – requests queued
+  #   vllm:kv_cache_usage_perc         – KV cache utilisation (0–1)
+  #   vllm:e2e_request_latency_seconds – end-to-end request latency histogram
+  #   vllm:prompt_tokens_total         – total prompt tokens processed
+  #   vllm:generation_tokens_total     – total generated tokens
+  - job_name: vllm
+    static_configs:
+      - targets: ["vllm:8000"]
+    metrics_path: /metrics
+    relabel_configs:
+      - target_label: service
+        replacement: vllm
+
+  # ── junctura-web (Django service) ──────────────────────────────────────────
+  # django-prometheus exposes /metrics with request/response/DB histograms.
+  # Key metrics:
+  #   django_http_requests_total_by_view_transport_method_total
+  #   django_http_requests_latency_seconds_by_view_method (histogram)
+  #   django_db_execute_total, django_db_new_connections_total
+  - job_name: junctura-web
+    static_configs:
+      - targets: ["junctura-web:8000"]
+    metrics_path: /metrics
+    relabel_configs:
+      - target_label: service
+        replacement: junctura-web
+
+  # ── PostgreSQL (postgres_exporter) ─────────────────────────────────────────
+  # Key metrics:
+  #   pg_up                              – server reachability
+  #   pg_stat_database_tup_*             – row activity per db
+  #   pg_stat_database_blks_hit/read     – cache hit ratio
+  #   pg_stat_database_deadlocks_total   – deadlocks
+  #   pg_stat_activity_count             – active connections
+  #   pg_locks_count                     – current locks
+  - job_name: postgres
+    static_configs:
+      - targets: ["junctura-postgres-exporter:9187"]
+    metrics_path: /metrics
+
+  # ── PgBouncer (pgbouncer_exporter) ─────────────────────────────────────────
+  # Key metrics:
+  #   pgbouncer_up
+  #   pgbouncer_pools_client_active_connections     – clients currently using a server
+  #   pgbouncer_pools_client_waiting_connections    – clients waiting for a server
+  #   pgbouncer_pools_server_active_connections     – backend conns in active use
+  #   pgbouncer_pools_server_idle_connections       – backend conns idle in pool
+  #   pgbouncer_stats_queries_total                 – queries served
+  #   pgbouncer_stats_wait_seconds                  – cumulative client wait time
+  - job_name: pgbouncer
+    static_configs:
+      - targets: ["junctura-pgbouncer-exporter:9127"]
+    metrics_path: /metrics
+
+  # ── MinIO ──────────────────────────────────────────────────────────────────
+  # Built-in Prometheus endpoint. MINIO_PROMETHEUS_AUTH_TYPE=public on the
+  # server disables JWT so we can scrape without embedding a token.
+  # Cluster-level endpoint covers overall health, disk usage, per-node status.
+  # Key metrics:
+  #   minio_cluster_usage_total_bytes
+  #   minio_cluster_capacity_usable_free_bytes
+  #   minio_cluster_nodes_online_total
+  #   minio_s3_requests_total (by api)
+  #   minio_s3_requests_4xx_errors_total / minio_s3_requests_5xx_errors_total
+  - job_name: minio
+    static_configs:
+      - targets: ["minio:9000"]
+    metrics_path: /minio/v2/metrics/cluster
+
+  # Bucket-level metrics (per-bucket object count, usage, request stats).
+  - job_name: minio-buckets
+    static_configs:
+      - targets: ["minio:9000"]
+    metrics_path: /minio/v2/metrics/bucket
+
+  # ── Host metrics ───────────────────────────────────────────────────────────
+  # node-exporter joins mqnet so Prometheus can reach it by container name.
+  - job_name: node
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  # ── Container resource metrics (cAdvisor) ─────────────────────────────────
+  # Key metrics:
+  #   container_cpu_usage_seconds_total
+  #   container_memory_usage_bytes
+  #   container_gpu_duty_cycle (if NVIDIA runtime is used)
+  #   container_network_receive_bytes_total
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
+    metrics_path: /metrics
+    # Promote the Compose service name into a label for easy dashboard filtering
+    metric_relabel_configs:
+      - source_labels: [container_label_com_docker_compose_service]
+        target_label: compose_service
+
+  # ── NVIDIA GPU metrics (DCGM exporter) ────────────────────────────────────
+  # Covers GPU 0 shared by ollama and media-transcriber.
+  # Key metrics:
+  #   DCGM_FI_DEV_GPU_UTIL         – utilisation %
+  #   DCGM_FI_DEV_MEM_COPY_UTIL    – memory bandwidth utilisation %
+  #   DCGM_FI_DEV_FB_USED          – framebuffer memory used (MiB)
+  #   DCGM_FI_DEV_POWER_USAGE      – power draw (W)
+  #   DCGM_FI_DEV_GPU_TEMP         – temperature (°C)
+  - job_name: dcgm
+    static_configs:
+      - targets: ["dcgm-exporter:9400"]
+    metrics_path: /metrics

@@ -1,0 +1,7 @@
+creation_rules:
+  - path_regex: env/secrets\.env\.sops$
+    pgp: YOUR_GPG_FINGERPRINT
+  - path_regex: env/cookies\.sops$
+    pgp: YOUR_GPG_FINGERPRINT
+  - path_regex: extractors/ytdl/cookies/\.cookies$
+    pgp: YOUR_GPG_FINGERPRINT

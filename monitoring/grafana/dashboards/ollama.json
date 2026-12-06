@@ -1,0 +1,271 @@
+{
+  "__inputs": [],
+  "__requires": [
+    { "type": "grafana", "id": "grafana", "name": "Grafana", "version": "11.0.0" },
+    { "type": "datasource", "id": "prometheus", "name": "Prometheus", "version": "1.0.0" }
+  ],
+  "annotations": { "list": [] },
+  "editable": true,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+
+    {
+      "type": "row",
+      "title": "Server",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "collapsed": false,
+      "id": 100
+    },
+
+    {
+      "type": "stat",
+      "title": "Ollama server",
+      "id": 1,
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
+      "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"] },
+        "colorMode": "background",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": {
+              "1": { "text": "UP",   "color": "green" },
+              "0": { "text": "DOWN", "color": "red"   }
+            }}
+          ],
+          "thresholds": { "mode": "absolute", "steps": [] }
+        }
+      },
+      "targets": [{ "expr": "ollama_up", "instant": true, "legendFormat": "" }]
+    },
+
+    {
+      "type": "stat",
+      "title": "Models pulled",
+      "id": 2,
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 1 },
+      "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "none" },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "blue" }, "thresholds": { "mode": "absolute", "steps": [] } } },
+      "targets": [{ "expr": "ollama_models_total", "instant": true, "legendFormat": "" }]
+    },
+
+    {
+      "type": "stat",
+      "title": "Models in VRAM",
+      "id": 3,
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 1 },
+      "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background", "graphMode": "none" },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 1 },
+              { "color": "red", "value": 3 }
+            ]
+          }
+        }
+      },
+      "targets": [{ "expr": "ollama_running_models_total", "instant": true, "legendFormat": "" }]
+    },
+
+    {
+      "type": "stat",
+      "title": "Total VRAM in use",
+      "id": 4,
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 1 },
+      "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "none" },
+      "fieldConfig": { "defaults": { "unit": "bytes", "thresholds": { "mode": "absolute", "steps": [] } } },
+      "targets": [{ "expr": "sum(ollama_running_model_size_bytes)", "instant": true, "legendFormat": "" }]
+    },
+
+    {
+      "type": "stat",
+      "title": "Total model library size",
+      "id": 5,
+      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 1 },
+      "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "none" },
+      "fieldConfig": { "defaults": { "unit": "bytes", "thresholds": { "mode": "absolute", "steps": [] } } },
+      "targets": [{ "expr": "sum(ollama_model_size_bytes)", "instant": true, "legendFormat": "" }]
+    },
+
+    {
+      "type": "row",
+      "title": "Model library",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 },
+      "collapsed": false,
+      "id": 101
+    },
+
+    {
+      "type": "barchart",
+      "title": "Model size on disk",
+      "id": 10,
+      "gridPos": { "h": 10, "w": 14, "x": 0, "y": 6 },
+      "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+      "options": {
+        "orientation": "horizontal",
+        "legend": { "displayMode": "list" },
+        "tooltip": { "mode": "single" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": { "fillOpacity": 80 }
+        }
+      },
+      "targets": [
+        {
+          "expr": "sort_desc(ollama_model_size_bytes)",
+          "instant": true,
+          "legendFormat": "{{model}}"
+        }
+      ]
+    },
+
+    {
+      "type": "table",
+      "title": "Model inventory",
+      "id": 11,
+      "gridPos": { "h": 10, "w": 10, "x": 14, "y": 6 },
+      "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+      "options": {
+        "sortBy": [{ "displayName": "Size", "desc": true }],
+        "footer": { "show": false }
+      },
+      "fieldConfig": {
+        "defaults": { "custom": { "align": "left" } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Size" }, "properties": [{ "id": "unit", "value": "bytes" }, { "id": "custom.width", "value": 120 }] },
+          { "matcher": { "id": "byName", "options": "Model" }, "properties": [{ "id": "custom.width", "value": 180 }] },
+          { "matcher": { "id": "byName", "options": "Family" }, "properties": [{ "id": "custom.width", "value": 80 }] },
+          { "matcher": { "id": "byName", "options": "Params" }, "properties": [{ "id": "custom.width", "value": 80 }] },
+          { "matcher": { "id": "byName", "options": "Quant" }, "properties": [{ "id": "custom.width", "value": 90 }] }
+        ]
+      },
+      "targets": [
+        {
+          "expr": "ollama_model_size_bytes",
+          "instant": true,
+          "legendFormat": "",
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true, "__name__": true, "instance": true, "job": true },
+            "renameByName": {
+              "model": "Model",
+              "family": "Family",
+              "parameter_size": "Params",
+              "quantization": "Quant",
+              "Value": "Size"
+            }
+          }
+        }
+      ]
+    },
+
+    {
+      "type": "row",
+      "title": "Active models (VRAM)",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 16 },
+      "collapsed": false,
+      "id": 102
+    },
+
+    {
+      "type": "timeseries",
+      "title": "VRAM consumed per loaded model",
+      "description": "Only shows models currently loaded in GPU memory. Empty when no inference is running.",
+      "id": 20,
+      "gridPos": { "h": 8, "w": 14, "x": 0, "y": 17 },
+      "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+      "options": {
+        "tooltip": { "mode": "multi" },
+        "legend": { "displayMode": "list", "placement": "bottom" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": { "lineWidth": 2, "fillOpacity": 15 }
+        }
+      },
+      "targets": [
+        {
+          "expr": "ollama_running_model_size_bytes",
+          "legendFormat": "{{ model }}"
+        }
+      ]
+    },
+
+    {
+      "type": "timeseries",
+      "title": "Models loaded in VRAM over time",
+      "id": 21,
+      "gridPos": { "h": 8, "w": 10, "x": 14, "y": 17 },
+      "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+      "options": {
+        "tooltip": { "mode": "multi" },
+        "legend": { "displayMode": "list", "placement": "bottom" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": { "lineWidth": 2, "fillOpacity": 10 }
+        }
+      },
+      "targets": [
+        {
+          "expr": "ollama_running_models_total",
+          "legendFormat": "loaded models",
+          "refId": "A"
+        }
+      ]
+    },
+
+    {
+      "type": "row",
+      "title": "Exporter health",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 25 },
+      "collapsed": true,
+      "id": 103,
+      "panels": [
+        {
+          "type": "timeseries",
+          "title": "Scrape errors",
+          "id": 30,
+          "gridPos": { "h": 7, "w": 12, "x": 0, "y": 26 },
+          "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+          "fieldConfig": { "defaults": { "unit": "short", "custom": { "lineWidth": 2 } } },
+          "targets": [
+            { "expr": "rate(ollama_scrape_errors_total[5m])", "legendFormat": "{{ endpoint }}" }
+          ]
+        }
+      ]
+    }
+
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": ["ollama", "junctura"],
+  "templating": { "list": [] },
+  "time": { "from": "now-1h", "to": "now" },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Ollama",
+  "uid": "junctura-ollama",
+  "version": 1
+}

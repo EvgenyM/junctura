@@ -1,0 +1,296 @@
+{
+  "__inputs": [],
+  "__requires": [
+    { "type": "grafana", "id": "grafana", "name": "Grafana", "version": "11.0.0" },
+    { "type": "datasource", "id": "prometheus", "name": "Prometheus", "version": "1.0.0" }
+  ],
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+
+    {
+      "type": "row",
+      "title": "Overview",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "collapsed": false,
+      "id": 100
+    },
+
+    {
+      "type": "stat",
+      "title": "Broker up",
+      "id": 1,
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
+      "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"] },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "1": { "text": "UP", "color": "green" }, "0": { "text": "DOWN", "color": "red" } } }
+          ],
+          "thresholds": { "mode": "absolute", "steps": [] }
+        }
+      },
+      "targets": [{ "expr": "up{job=\"rabbitmq\"}", "instant": true, "legendFormat": "" }]
+    },
+
+    {
+      "type": "stat",
+      "title": "Total queues",
+      "id": 2,
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 1 },
+      "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "none" },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "blue" }, "thresholds": { "mode": "absolute", "steps": [] } } },
+      "targets": [{ "expr": "rabbitmq_queues_declared_total{job=\"rabbitmq\"}", "instant": true, "legendFormat": "" }]
+    },
+
+    {
+      "type": "stat",
+      "title": "Total consumers",
+      "id": 3,
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 1 },
+      "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "none" },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "blue" }, "thresholds": { "mode": "absolute", "steps": [] } } },
+      "targets": [{ "expr": "sum(rabbitmq_queue_consumers{job=\"rabbitmq-per-object\", vhost=\"junctura_mq\"})", "instant": true, "legendFormat": "" }]
+    },
+
+    {
+      "type": "stat",
+      "title": "Total messages",
+      "id": 4,
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 1 },
+      "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background", "graphMode": "none" },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 100 },
+              { "color": "red", "value": 500 }
+            ]
+          }
+        }
+      },
+      "targets": [{ "expr": "sum(rabbitmq_queue_messages{job=\"rabbitmq-per-object\", vhost=\"junctura_mq\"})", "instant": true, "legendFormat": "" }]
+    },
+
+    {
+      "type": "stat",
+      "title": "Unacked messages",
+      "id": 5,
+      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 1 },
+      "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "background", "graphMode": "none" },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 50 },
+              { "color": "red", "value": 200 }
+            ]
+          }
+        }
+      },
+      "targets": [{ "expr": "sum(rabbitmq_queue_messages_unacked{job=\"rabbitmq-per-object\", vhost=\"junctura_mq\"})", "instant": true, "legendFormat": "" }]
+    },
+
+    {
+      "type": "stat",
+      "title": "Memory used",
+      "id": 6,
+      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 1 },
+      "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "value", "graphMode": "none" },
+      "fieldConfig": { "defaults": { "unit": "bytes", "thresholds": { "mode": "absolute", "steps": [] } } },
+      "targets": [{ "expr": "rabbitmq_process_resident_memory_bytes{job=\"rabbitmq\"}", "instant": true, "legendFormat": "" }]
+    },
+
+    {
+      "type": "row",
+      "title": "Per-queue metrics — junctura_mq",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 },
+      "collapsed": false,
+      "id": 101
+    },
+
+    {
+      "type": "timeseries",
+      "title": "Messages ready per queue",
+      "id": 10,
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "fieldConfig": {
+        "defaults": { "unit": "short", "custom": { "lineWidth": 2, "fillOpacity": 10 } }
+      },
+      "targets": [
+        {
+          "expr": "rabbitmq_queue_messages_ready{job=\"rabbitmq-per-object\", vhost=\"junctura_mq\"}",
+          "legendFormat": "{{ queue }}"
+        }
+      ]
+    },
+
+    {
+      "type": "timeseries",
+      "title": "Messages unacked per queue",
+      "id": 11,
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+      "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "fieldConfig": {
+        "defaults": { "unit": "short", "custom": { "lineWidth": 2, "fillOpacity": 10 } }
+      },
+      "targets": [
+        {
+          "expr": "rabbitmq_queue_messages_unacked{job=\"rabbitmq-per-object\", vhost=\"junctura_mq\"}",
+          "legendFormat": "{{ queue }}"
+        }
+      ]
+    },
+
+    {
+      "type": "timeseries",
+      "title": "Consumers per queue",
+      "id": 12,
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 14 },
+      "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "fieldConfig": {
+        "defaults": { "unit": "short", "custom": { "lineWidth": 2, "fillOpacity": 10 } }
+      },
+      "targets": [
+        {
+          "expr": "rabbitmq_queue_consumers{job=\"rabbitmq-per-object\", vhost=\"junctura_mq\"}",
+          "legendFormat": "{{ queue }}"
+        }
+      ]
+    },
+
+    {
+      "type": "timeseries",
+      "title": "Consumer utilisation per queue",
+      "description": "1.0 = consumer is busy 100% of the time. Lower values mean the consumer is idle or slow.",
+      "id": 13,
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 14 },
+      "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0, "max": 1,
+          "custom": { "lineWidth": 2, "fillOpacity": 10 }
+        }
+      },
+      "targets": [
+        {
+          "expr": "rabbitmq_queue_consumer_utilisation{job=\"rabbitmq-per-object\", vhost=\"junctura_mq\"} / 100",
+          "legendFormat": "{{ queue }}"
+        }
+      ]
+    },
+
+    {
+      "type": "timeseries",
+      "title": "Queue memory usage",
+      "id": 14,
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 22 },
+      "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "fieldConfig": {
+        "defaults": { "unit": "bytes", "custom": { "lineWidth": 2, "fillOpacity": 10 } }
+      },
+      "targets": [
+        {
+          "expr": "rabbitmq_queue_process_memory_bytes{job=\"rabbitmq-per-object\", vhost=\"junctura_mq\"}",
+          "legendFormat": "{{ queue }}"
+        }
+      ]
+    },
+
+    {
+      "type": "timeseries",
+      "title": "Message publish rate (all queues)",
+      "id": 15,
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 22 },
+      "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "fieldConfig": {
+        "defaults": { "unit": "ops", "custom": { "lineWidth": 2, "fillOpacity": 10 } }
+      },
+      "targets": [
+        {
+          "expr": "rate(rabbitmq_queue_messages_published_total{job=\"rabbitmq-per-object\", queue_vhost=\"junctura_mq\"}[5m])",
+          "legendFormat": "{{ queue }}"
+        }
+      ]
+    },
+
+    {
+      "type": "row",
+      "title": "Broker health",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 30 },
+      "collapsed": false,
+      "id": 102
+    },
+
+    {
+      "type": "timeseries",
+      "title": "Open connections",
+      "id": 20,
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 31 },
+      "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+      "fieldConfig": { "defaults": { "unit": "short", "custom": { "lineWidth": 2, "fillOpacity": 10 } } },
+      "targets": [{ "expr": "rabbitmq_connections{job=\"rabbitmq\"}", "legendFormat": "connections" }]
+    },
+
+    {
+      "type": "timeseries",
+      "title": "Open channels",
+      "id": 21,
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 31 },
+      "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+      "fieldConfig": { "defaults": { "unit": "short", "custom": { "lineWidth": 2, "fillOpacity": 10 } } },
+      "targets": [{ "expr": "rabbitmq_channels{job=\"rabbitmq\"}", "legendFormat": "channels" }]
+    },
+
+    {
+      "type": "timeseries",
+      "title": "Broker memory",
+      "id": 22,
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 31 },
+      "datasource": {"type": "prometheus", "uid": "PBFA97CFB590B2093"},
+      "fieldConfig": { "defaults": { "unit": "bytes", "custom": { "lineWidth": 2, "fillOpacity": 10 } } },
+      "targets": [
+        { "expr": "rabbitmq_process_resident_memory_bytes{job=\"rabbitmq\"}", "legendFormat": "resident" },
+        { "expr": "rabbitmq_resident_memory_limit_bytes{job=\"rabbitmq\"}", "legendFormat": "limit" }
+      ]
+    }
+
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": ["rabbitmq", "junctura"],
+  "templating": { "list": [] },
+  "time": { "from": "now-1h", "to": "now" },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "RabbitMQ — junctura_mq",
+  "uid": "junctura-rabbitmq",
+  "version": 1
+}

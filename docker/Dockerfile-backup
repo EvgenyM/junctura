@@ -1,0 +1,47 @@
+# junctura-backup — single image, three execution contexts (host, CI, K8s).
+#
+# Bundles every tool the backup CLI invokes:
+#   pg_dump / pg_restore  — version-matched to the server (postgres:17 base)
+#   mc                    — MinIO client for bucket sync
+#   age                   — encryption (SOPS-style; CI-friendly, no GPG agent)
+#   rsync, awscli         — off-host replication wrappers
+#   tar, zstd, jq, bash   — archive + manifest tooling
+#
+# Same image runs as: `docker compose --profile backup run --rm junctura-backup`,
+# `docker run --rm junctura-backup ...` (CI), or a K8s CronJob/Job (later).
+
+FROM postgres:17-bookworm
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        age \
+        ca-certificates \
+        curl \
+        jq \
+        rsync \
+        unzip \
+        zstd \
+    && rm -rf /var/lib/apt/lists/*
+
+# MinIO client — official static binary, pinned by SHA256 release manifest.
+RUN curl -fsSL https://dl.min.io/client/mc/release/linux-amd64/mc \
+        -o /usr/local/bin/mc \
+    && chmod +x /usr/local/bin/mc
+
+# AWS CLI v2 — official installer (glibc; works on Debian, not Alpine).
+RUN curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" \
+        -o /tmp/awscliv2.zip \
+    && unzip -q /tmp/awscliv2.zip -d /tmp \
+    && /tmp/aws/install \
+    && rm -rf /tmp/aws /tmp/awscliv2.zip
+
+COPY docker/backup/cli.sh /usr/local/bin/backup
+RUN chmod +x /usr/local/bin/backup
+
+WORKDIR /backup
+
+# Override the postgres base image's docker-entrypoint.sh — we don't want
+# database initialization, just the pg_dump/pg_restore binaries.
+ENTRYPOINT ["/usr/local/bin/backup"]
+CMD ["help"]

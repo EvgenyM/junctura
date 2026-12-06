@@ -1,0 +1,6 @@
+-r web.txt
+# httpx is a worker dep (queues/api_client.py) but not a web dep — add
+# it explicitly so tests that touch queues.* can import.
+httpx
+pytest>=8,<9
+pytest-django>=4,<5

@@ -1,0 +1,37 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+ENV DEBIAN_FRONTEND=noninteractive
+
+WORKDIR /app
+
+# Install dependencies first (Docker layer caching). Keep the source path
+# identical inside the image so `pip install -r` references trace back
+# cleanly to the repo file under review.
+COPY requirements/web.txt /app/requirements/web.txt
+RUN pip install --no-cache-dir -r /app/requirements/web.txt
+
+# Copy the Django project
+COPY web/ /app/
+
+# Copy shared modules that Django needs for RabbitMQ publishing
+COPY queues/ /app/queues/
+COPY constants.py /app/constants.py
+COPY content_id.py /app/content_id.py
+COPY path_utils.py /app/path_utils.py
+COPY glitchtip_dsn.py /app/glitchtip_dsn.py
+
+# Collect static files at build time
+RUN DJANGO_SETTINGS_MODULE=junctura.settings \
+    POSTGRES_DB=_ POSTGRES_USER=_ POSTGRES_PASSWORD=_ \
+    MINIO_ROOT_USER=_ MINIO_ROOT_PASSWORD=_ \
+    BROKER_USER=_ BROKER_PW=_ \
+    python manage.py collectstatic --noinput 2>/dev/null || true
+
+COPY docker/web-entrypoint.sh /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh
+
+EXPOSE 8000
+
+ENTRYPOINT ["/app/entrypoint.sh"]

@@ -1,0 +1,291 @@
+# GPU profiles for junctura summarization pipeline
+# Maps GPU hardware to validated env parameter sets.
+# Each profile captures what was benchmarked and what worked best.
+# Machine-readable fields: gpu.name, gpu.vram_gb, profile.env
+# Add a new entry per GPU model you run this on.
+
+profiles:
+
+  - gpu:
+      name: NVIDIA RTX A5000 Laptop GPU
+      vram_gb: 16
+      compute_capability: "8.6"
+      driver_version: "590.48.01"
+
+    transcriber:
+      model: distil-large-v3
+      compute_type: int8_float16
+      strict_resource_management: true
+      recommended_batch_size: TBD  # benchmark not yet run on this GPU
+      notes: >
+        Pending validation. Concurrent vLLM (TurboQuant Qwen3.5-9B-AWQ at ctx=18000)
+        + WhisperX must fit in 16 GB total. WhisperX peak at bs=16 long video is
+        ~5.6 GB; vLLM budget therefore ~10 GB. Start with bs=8 (~3.7 GB peak) for
+        the first smoke run, raise after observing headroom.
+
+    models:
+
+      - model: QuantTrio/Qwen3.5-9B-AWQ
+        backend: vLLM
+        quantization: AWQ (marlin kernel)
+        model_size_gb: 10.35
+        notes: >
+          Smallest QuantTrio AWQ in the Qwen 3.5 family — Qwen3.5-2B is also
+          available for fast iteration; Qwen 3.6 has no variants below 27B that
+          fit this card. Same TurboQuant plugin as the 4090 profile but with
+          ctx reduced 65536 → 18000 to fit the smaller KV-cache budget.
+        configs:
+          - label: prod  # dense summarization, paired with WhisperX bs=8 or 16
+            env:
+              USE_VLLM_BACKEND: true
+              VLLM_MODEL: QuantTrio/Qwen3.5-9B-AWQ
+              VLLM_MODEL_MAX_CONTEXT_SIZE: 18000
+              VLLM_MODEL_TEMPERATURE: 0
+              VLLM_EXTRA_ARGS: "--language-model-only --trust-remote-code --attention-backend CUSTOM --gpu-memory-utilization 0.5619 --num-gpu-blocks-override 128"
+              MODEL_CONTEXT_INPUT_ALLOCATION_RATIO: 0.7
+              WHISPER_MODEL: distil-large-v3
+            notes: >
+              gpu-memory-utilization 0.5619 → ~9 GB cap for vLLM on 16 GB card.
+              num-gpu-blocks-override 128 carried from 4090 profile; may need
+              halving if first boot OOMs.
+            benchmark: TBD  # smoke not yet run on this GPU
+
+      - model: QuantTrio/Qwen3.5-2B-AWQ
+        backend: vLLM
+        quantization: AWQ (4-bit)
+        model_size_gb: ~1.5
+        notes: >
+          Tiny model for fast iteration on prompts and pipeline plumbing.
+          Trivially fits — leaves plenty of headroom for higher ctx if useful.
+        configs:
+          - label: tiny_iteration
+            env:
+              USE_VLLM_BACKEND: true
+              VLLM_MODEL: QuantTrio/Qwen3.5-2B-AWQ
+              VLLM_MODEL_MAX_CONTEXT_SIZE: 24000
+              VLLM_MODEL_TEMPERATURE: 0
+              VLLM_EXTRA_ARGS: "--language-model-only --trust-remote-code --attention-backend CUSTOM --gpu-memory-utilization 0.45 --num-gpu-blocks-override 64"
+              MODEL_CONTEXT_INPUT_ALLOCATION_RATIO: 0.7
+              WHISPER_MODEL: distil-large-v3
+            benchmark: TBD
+
+  - gpu:
+      name: NVIDIA GeForce RTX 4090
+      vram_gb: 24
+      compute_capability: "8.9"
+      driver_version: "590.48.01"
+
+    transcriber:
+      model: distil-large-v3
+      compute_type: int8_float16
+      strict_resource_management: true
+      recommended_batch_size: 16
+      notes: >
+        batch_size affects only the transcribe stage and scales linearly with audio length.
+        Align, diarize, and their load stages are batch-size independent.
+        With vLLM (TurboQuant) at ~16,398 MiB measured baseline, bs=4–16 all fit on the
+        long video. bs=16 gives best throughput at a confirmed 2,053 MiB headroom. bs=32+ OOM.
+        Without vLLM, bs=32 and bs=48 both succeed (9,302 and 12,982 MiB respectively).
+        Short video (~60s): batch_size has no meaningful effect — audio fits in too few
+        batches regardless of bs; transcribe peak ~3,888 MiB at any bs.
+
+      # Peak GPU memory (MiB) per stage — no vLLM running, baseline ~510 MiB
+      # Run 1: profiler=torch.cuda.mem_get_info, fresh container per run, STRICT_RESOURCE_MANAGEMENT=True
+      batch_size_benchmark:
+        video_short:  # ~60s, https://www.youtube.com/shorts/sXPONXB8WCo
+          bs_4:  { transcribe_load: 1656, transcribe: 3056, align_load: 704, align: 2066, diarize_load: 706, diarize: 2702 }
+          bs_8:  { transcribe_load: 1564, transcribe: 3888, align_load: 704, align: 2066, diarize_load: 706, diarize: 2702 }
+          bs_12: { transcribe_load: 1656, transcribe: 3888, align_load: 704, align: 2066, diarize_load: 706, diarize: 2702 }
+          bs_16: { transcribe_load: 1564, transcribe: 3888, align_load: 704, align: 2066, diarize_load: 706, diarize: 2702 }
+          bs_32: { transcribe_load: 1564, transcribe: 3888, align_load: 704, align: 2066, diarize_load: 706, diarize: 2702 }
+          bs_48: { transcribe_load: 1656, transcribe: 2800, align_load: 704, align: 2066, diarize_load: 706, diarize: 2702 }
+        video_long:  # ~8h37m, https://www.youtube.com/watch?v=Kbk9BiPhm7o
+          bs_4:  { transcribe_load: 1656, transcribe:  3056, align_load: 704, align: 2000, diarize_load: 706, diarize: 2702 }
+          bs_8:  { transcribe_load: 1656, transcribe:  3952, align_load: 704, align: 2000, diarize_load: 706, diarize: 2702 }
+          bs_12: { transcribe_load: 1656, transcribe:  4912, align_load: 704, align: 2000, diarize_load: 706, diarize: 2702 }
+          bs_16: { transcribe_load: 1656, transcribe:  5840, align_load: 704, align: 2000, diarize_load: 706, diarize: 2702 }
+          bs_32: { transcribe_load: 1656, transcribe:  9302, align_load: 704, align: 2000, diarize_load: 706, diarize: 2702 }  # Run 2 re-measured: 9302 (was 9520)
+          bs_48: { transcribe_load: 1656, transcribe: 12982, align_load: 704, align: 2000, diarize_load: 706, diarize: 2702 }  # Run 2 re-measured: 12982 (was 13200)
+
+      # Peak GPU memory (MiB) per stage — vLLM running (TurboQuant), baseline ~16,398 MiB
+      # Run 2: 2026-04-05, profiler=pynvml, reports proc_mib (transcriber only) + total_mib (full GPU)
+      # gpu_total_mib: 24073 — headroom = 24073 - total_mib at transcribe peak
+      batch_size_benchmark_vllm_on:
+        vllm_baseline_mib: 16398  # TurboQuant, measured
+        profiler: pynvml
+        date: "2026-04-05"
+        video_long:  # ~8h37m, https://www.youtube.com/watch?v=Kbk9BiPhm7o
+          bs_4:
+            result: ok
+            headroom_mib: 4837
+            transcribe_load: { total: 17836, proc: 1438 }
+            transcribe:      { total: 19236, proc: 2838 }
+            align:           { total: 18180, proc: 1782 }
+            diarize:         { total: 19282, proc: 2884 }
+          bs_8:
+            result: ok
+            headroom_mib: 3941
+            transcribe_load: { total: 17836, proc: 1438 }
+            transcribe:      { total: 20132, proc: 3734 }
+            align:           { total: 18180, proc: 1782 }
+            diarize:         { total: 19282, proc: 2884 }
+          bs_16:
+            result: ok
+            headroom_mib: 2053
+            transcribe_load: { total: 17836, proc: 1438 }
+            transcribe:      { total: 22020, proc: 5622 }
+            align:           { total: 18180, proc: 1782 }
+            diarize:         { total: 19282, proc: 2884 }
+          bs_32:
+            result: oom
+            note: >
+              CTranslate2 attempts batch buffer allocation atomically; spike not captured
+              by 500ms poller before kernel rejects it. Estimated total ~25,700 MiB required.
+          bs_48:
+            result: oom
+            note: Estimated total ~29,380 MiB required.
+
+    models:
+
+      - model: QuantTrio/Qwen3.5-9B-AWQ
+        backend: vLLM
+        quantization: AWQ (marlin kernel)
+        model_size_gb: 10.35
+        notes: >
+          Best quality model confirmed working on RTX 4090 via vLLM.
+          KV cache fixed at 70,752 tokens regardless of max_seq_len.
+          ctx=65536 uses ~19% of KV cache — optimal balance of chunk size and throughput.
+          At ctx=65536: 3 chunks for 3h podcast (vs 11 chunks at 16k with Ollama 9b).
+          Significantly better summary quality than Ollama GGUF Q4_K_M at same 9B size.
+          gpu-memory-utilization=0.65 frees ~8.5GB for WhisperX (distil-large-v3) to
+          coexist on the same GPU without OOM.
+          Peak VRAM with transcriber running concurrently: ~16.7GB.
+          27B models (GPTQ-int4, ~21GB) do not fit. Intel 9B int4 / oxzoid tokenizer errors.
+        transcriber:
+          model: distil-large-v3
+          recommended_batch_size: 16  # see top-level transcriber section for full benchmark
+        configs:
+          - label: optimal
+            env:
+              USE_VLLM_BACKEND: true
+              VLLM_MODEL: QuantTrio/Qwen3.5-9B-AWQ
+              VLLM_MODEL_MAX_CONTEXT_SIZE: 65536
+              VLLM_MODEL_TEMPERATURE: 0
+              VLLM_EXTRA_ARGS: "--language-model-only --trust-remote-code --attention-backend CUSTOM --gpu-memory-utilization 0.54 --num-gpu-blocks-override 128"
+              MODEL_CONTEXT_INPUT_ALLOCATION_RATIO: 0.7
+              WHISPER_MODEL: distil-large-v3
+            notes: >
+              TurboQuant KV cache compression (turboquant-vllm plugin, --attention-backend CUSTOM).
+              141,312 token KV cache vs 70,752 bfloat16 baseline (~2x).
+              No OOM with WhisperX distil-large-v3 running concurrently.
+              gpu-memory-utilization raised to 0.72 (from 0.65) to account for TurboQuant block sizing.
+            benchmark:
+              video: "https://www.youtube.com/watch?v=Kbk9BiPhm7o"
+              audio_duration_hours: 8.6
+              chunks: 3
+              peak_vram_mib_vllm_only: 15473
+              peak_vram_mib_with_transcriber: 16662
+              gpu_util_pct: ~100  # during inference
+              thinking_mode: disabled  # chat_template_kwargs enable_thinking=False
+
+      - model: qwen3.5:27b
+        quantization: Q4_K_M
+        model_size_gb: 17
+        notes: >
+          ctx=18000 is the optimal context size — maximum that fits 100% on GPU (23 GB total).
+          At ctx=20480: 12% CPU offload (23 GB). At ctx=32768: 17% CPU offload (25 GB), ~18 min map.
+          ctx=16384 also 100% GPU but less rich map output (1,472 vs 1,781 tokens/chunk).
+          ctx=18000 is 2.3x faster than ctx=32768 and best quality of all runs.
+        configs:
+          - label: optimal  # best quality, 100% GPU
+            env:
+              OLLAMA_MODEL: qwen3.5:27b
+              OLLAMA_MODEL_MAX_CONTEXT_SIZE: 18000
+              MODEL_CONTEXT_INPUT_ALLOCATION_RATIO: 0.7
+              OLLAMA_REQUEST_TIMEOUT: 600
+              OLLAMA_MODEL_TEMPERATURE: 0
+              OLLAMA_SIMPLE_SUMMARIZER_ENABLE_THINKING: false
+            benchmark:
+              video: "https://www.youtube.com/watch?v=Kbk9BiPhm7o"
+              audio_duration_hours: 8.6
+              chunks: 10
+              map_num_predict: 1781
+              map_total_seconds: ~480
+              combine_seconds: ~40
+              peak_vram_mib: 23725
+              gpu_util_pct: 98
+              gpu_offload_pct: 100
+
+          - label: fast_fit  # 3x faster, slightly lower quality, more VRAM headroom
+            env:
+              OLLAMA_MODEL: qwen3.5:27b
+              OLLAMA_MODEL_MAX_CONTEXT_SIZE: 16384
+              MODEL_CONTEXT_INPUT_ALLOCATION_RATIO: 0.7
+              OLLAMA_REQUEST_TIMEOUT: 600
+              OLLAMA_MODEL_TEMPERATURE: 0
+              OLLAMA_SIMPLE_SUMMARIZER_ENABLE_THINKING: false
+            benchmark:
+              video: "https://www.youtube.com/watch?v=Kbk9BiPhm7o"
+              audio_duration_hours: 8.6
+              chunks: 11
+              map_num_predict: 1472
+              map_total_seconds: ~360
+              combine_seconds: ~30
+              peak_vram_mib: 23873
+              gpu_util_pct: 95
+              gpu_offload_pct: 100
+
+      - model: qwen3.5:9b
+        quantization: Q4_K_M
+        model_size_gb: 6.6
+        notes: >
+          Runs 100% GPU comfortably at any context size. Idle VRAM ~4.8 GB.
+          At ctx=32768: fast but quality not substantially better than 0.8b (speaker names missed).
+          At ctx=16384: best speed/quality ratio of all experiments — named speakers, technical
+          detail, nearly on par with 27b at same context. 2.4x faster than 27b ctx=16384,
+          3.2x faster than 27b ctx=18000.
+        configs:
+          - label: optimal  # best speed/quality ratio
+            env:
+              OLLAMA_MODEL: qwen3.5:9b
+              OLLAMA_MODEL_MAX_CONTEXT_SIZE: 16384
+              MODEL_CONTEXT_INPUT_ALLOCATION_RATIO: 0.7
+              OLLAMA_REQUEST_TIMEOUT: 600
+              OLLAMA_MODEL_TEMPERATURE: 0
+              OLLAMA_SIMPLE_SUMMARIZER_ENABLE_THINKING: false
+            benchmark:
+              video: "https://www.youtube.com/watch?v=Kbk9BiPhm7o"
+              audio_duration_hours: 8.6
+              chunks: 11
+              map_num_predict: 1472
+              map_total_seconds: ~150
+              combine_seconds: ~20
+              peak_vram_mib: 9330
+              gpu_util_pct: 93
+              gpu_offload_pct: 100
+
+      - model: qwen3.5:0.8b
+        quantization: Q4_K_M
+        model_size_gb: 1.0
+        notes: >
+          Trivially fits. Idle VRAM ~1.6 GB. Output quality noticeably weaker than 9b/27b.
+          Useful as a fast sanity-check model.
+        configs:
+          - label: default
+            env:
+              OLLAMA_MODEL: qwen3.5:0.8b
+              OLLAMA_MODEL_MAX_CONTEXT_SIZE: 32768
+              MODEL_CONTEXT_INPUT_ALLOCATION_RATIO: 0.7
+              OLLAMA_REQUEST_TIMEOUT: 600
+              OLLAMA_MODEL_TEMPERATURE: 0
+              OLLAMA_SIMPLE_SUMMARIZER_ENABLE_THINKING: false
+            benchmark:
+              video: "https://www.youtube.com/watch?v=Kbk9BiPhm7o"
+              audio_duration_hours: 8.6
+              chunks: 6
+              map_num_predict: 5430
+              map_total_seconds: ~104
+              combine_seconds: ~5
+              peak_vram_mib: 13799
+              gpu_util_pct: 92
+              gpu_offload_pct: 100

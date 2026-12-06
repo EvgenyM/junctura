@@ -1,0 +1,21 @@
+FROM python:3.12.3-slim
+
+# Setting noninteractive build, setting up tzdata and configuring timezones
+ENV DEBIAN_FRONTEND=noninteractive
+ENV TZ=Europe/Berlin
+RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+
+RUN apt-get update  \
+    && apt-get install -y python3-venv \
+    && apt-get clean  \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install the requirements
+WORKDIR /workspace
+COPY ../requirements/summarizer.txt /workspace
+RUN [ "/bin/bash", "-c", "python -m venv venv-summarize; source venv-summarize/bin/activate; pip install -r summarizer.txt" ]
+
+# Copying the required codebase
+COPY .. /workspace
+
+CMD ["/bin/bash", "-c", "source venv-summarize/bin/activate; PYTHONPATH=. python3 scripts/model_cache.py pull summarizer/huggingface /root/.cache/huggingface; PYTHONPATH=. python3 scripts/model_cache.py pull summarizer/tiktoken /root/.cache/tiktoken; PYTHONPATH=. PYTHONUNBUFFERED=1 python3 queues/summarizer_queue_handler.py"]
