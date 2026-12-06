@@ -156,6 +156,10 @@ sources are staged:
 
 Auto-generated docs can't drift from their sources.
 
+The `pre-merge-commit` hook guards `main`: before a merge commit lands
+there (`git merge --no-ff`; fast-forwards skip hooks) it runs the unit
+tests and stops the merge if they fail.
+
 ## Conventions worth knowing
 
 - **Secrets via SOPS.** Commit `env/secrets.env.sops`, never

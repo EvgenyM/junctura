@@ -83,12 +83,12 @@ storage-key consistency (PR #15) shipped and were removed.
   Django admin). Pick the next slice when you have a reason — e.g.
   before refactoring `submit_content_internal`, or when adding a
   new router that needs the same happy-path proof.
-- **CI/CD pipeline.** Run `pytest -q` + `render_erd.sh --check` +
-  `render_arch.sh --check` + `render_launch_inventory.py --check` on
-  every PR via GitHub Actions (or equivalent). Today the gates only fire locally via the pre-commit
-  hook + working agreement #3 — a forgotten run still slips through
-  if someone bypasses both. The renderer drift gates need Docker
-  available (mermaid-cli image); pytest is host Python only.
+- **CI for pull requests.** Run `pytest -q` +
+  `render_launch_inventory.py --check` + `render_arch.sh --check` +
+  `render_erd.sh --check` on every PR via GitHub Actions. Today they run
+  locally: the drift gates in the `pre-commit` hook, the unit tests in
+  `pre-merge-commit`. The arch gate needs Docker (mermaid-cli image), the
+  ERD gate the running stack; pytest is host Python only.
   See `docs/test-suite-plan.md` "Out of scope" for context on why
   this didn't ship with the unit-test suite.
 - **vLLM FA2 dtype-mismatch bug** — parked from a vLLM bring-up

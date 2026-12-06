@@ -6,6 +6,12 @@ anything larger than a fix, open an issue first so we can agree on the
 direction. The issue forms and the pull-request template ask for what a
 review needs.
 
+**How changes land.** This repository is a published snapshot of the
+development repository, refreshed as a single commit at a time. Pull
+requests are reviewed here as usual; an accepted one is applied in the
+development repository rather than merged on GitHub, and the PR is closed
+with a link to the snapshot commit that contains it.
+
 **Security problems** go through private reporting, not issues: see
 [`SECURITY.md`](SECURITY.md).
 
@@ -32,6 +38,9 @@ an OpenAI-compatible LLM on your machine, with a smoke test.
 ```bash
 git config core.hooksPath .githooks
 ```
+
+`pre-commit` runs the drift gates below; `pre-merge-commit` runs the unit
+tests before a merge commit lands on `main`.
 
 ## Workflow
 
