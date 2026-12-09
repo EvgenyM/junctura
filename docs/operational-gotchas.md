@@ -412,13 +412,17 @@ covered by `HF_HUB_OFFLINE` in practice, but cheap insurance).
 **Cold-cold-install workaround.** If both the named volume
 (`hf-cache-transcriber`) and the MinIO bucket (`junctura-models`) are
 empty — e.g. on a fresh disaster-recovery start before any seeding
-— the worker fails on first model load with `LocalEntryNotFoundError`.
-Recovery: temporarily comment out `HF_HUB_OFFLINE=1` in
-`compose-dev.yml`, `./start.sh build`, run a smoke (which warms L1),
-push to MinIO via `model_cache push` (or wait for the post-job hook),
-re-enable `HF_HUB_OFFLINE=1`, and rebuild. From PR #19's bootstrap
-step onwards, L2 is always seeded before a fresh container boot, so
-this only matters on a first-ever stack bring-up.
+— the worker fails on first model load with `LocalEntryNotFoundError`
+("Cannot find an appropriate cached snapshot folder … outgoing traffic
+has been disabled"). Recovery: `TRANSCRIBER_HF_HUB_OFFLINE=0 ./start.sh`
+(recreates only the transcriber with downloads allowed), run a smoke
+(which warms L1; the post-job hook pushes to MinIO), then a plain
+`./start.sh` puts it back offline. No rebuild needed — it's an env
+change. From PR #19's bootstrap step onwards, L2 is always seeded
+before a fresh container boot, so this only matters on a first-ever
+stack bring-up — or after anything that renames the volumes and the
+bucket: the cephmind → junctura rename hit it on 2026-12-09 (fresh
+`junctura_*` volumes, empty `junctura-models`).
 
 ---
 

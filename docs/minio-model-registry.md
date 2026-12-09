@@ -90,7 +90,7 @@ Trade accepted: two layers to reason about (volume + MinIO). The architectural-c
 | Scenario | Behavior |
 |---|---|
 | MinIO down at container start | Log warning, skip pull, fall through to HF download. Pipeline keeps working. |
-| MinIO bucket empty (first run ever) | Pull is a no-op; HF downloads on first model use; push at first-job-end populates MinIO. |
+| MinIO bucket empty (first run ever) | Pull is a no-op; HF downloads on first model use — the transcriber only with `TRANSCRIBER_HF_HUB_OFFLINE=0`, since it runs offline by default; push at first-job-end populates MinIO. |
 | Pull fails mid-transfer | Local cache half-populated; HF will re-download missing files. Idempotent. |
 | Two workers push concurrently | MinIO last-write-wins on identical bytes (HF blobs are SHA-named) — safe. |
 | Model spec change (new model ID) | Old blobs orphaned in MinIO; not auto-evicted. Manual `mc rm` if it matters. Document this. |

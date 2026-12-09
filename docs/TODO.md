@@ -95,10 +95,12 @@ storage-key consistency (PR #15) shipped and were removed.
   session; needs a minimal repro before filing upstream.
 - **A5000 benchmark values in `gpu_profiles.yaml`** — empty placeholders
   exist; fill in measured numbers from the laptop dev box.
-- **Re-add the old GPG key as a second SOPS recipient** — for sops file
-  recoverability across machine migrations. Also add the dev Mac's key:
-  today only the GPU host's key (`.sops.yaml`) can decrypt, so
-  `start.sh` can't run on the Mac (hence the SOPS-free `scripts/local.sh`).
+- **Add the dev Mac's GPG key as a SOPS recipient.** `.sops.yaml` lists
+  the A5000's key (preferred GPU host) and a dedicated RTX 4090 box key,
+  so the 4090 can stand in; the 4090's old key is unusable (passphrase
+  lost), so history encrypted only to it is unrecoverable. The Mac's
+  key is still missing, so `start.sh` can't run on the Mac (hence the
+  SOPS-free `scripts/local.sh`). Recipe: installation guide, "GPG key".
 - **Hardening before exposing the stack beyond the host.** Published
   ports now listen on `127.0.0.1` by default (`PUBLISH_ADDRESS`), the
   broker takes `BROKER_USER` / `BROKER_PW`, GlitchTip sign-up is closed

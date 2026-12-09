@@ -128,9 +128,10 @@ services:
       # transcription. The L1 + L2 + L3 cache architecture (PR #19) means
       # models are populated locally before the worker process starts, so
       # the worker never needs to talk to huggingface.co or the xet CDN.
-      # Cold-cold-install (no L1, no L2): unset HF_HUB_OFFLINE for the
-      # first run — see docs/operational-gotchas.md.
-      - HF_HUB_OFFLINE=1
+      # Cold-cold-install (no L1, no L2): start once with
+      # TRANSCRIBER_HF_HUB_OFFLINE=0 so the first job can download — see
+      # env/config.env and docs/operational-gotchas.md.
+      - HF_HUB_OFFLINE=${TRANSCRIBER_HF_HUB_OFFLINE:-1}
       - HF_HUB_DISABLE_TELEMETRY=1
     ipc: host
     deploy:

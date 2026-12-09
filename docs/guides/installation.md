@@ -32,6 +32,15 @@ If joining an existing deployment, import the shared GPG key instead:
 gpg --import shared-key.asc
 ```
 
+Or give each machine its own key: list every fingerprint, comma-separated,
+on each `pgp:` line, import the new machine's *public* key on a machine
+that can already decrypt, and re-encrypt there:
+```bash
+gpg --import new-machine.pub.asc
+sops updatekeys -y --input-type dotenv env/secrets.env.sops
+sops updatekeys -y --input-type binary env/cookies.sops
+```
+
 ## 2. Configuration
 
 Open `env/config.env` and fill in the deployment-specific placeholders:
@@ -83,8 +92,8 @@ extractors/ytdl/cookies/.cookies
 ## 5. Start the stack
 
 ```bash
-./start.sh build   # first run: build images and start
-./start.sh         # subsequent runs
+TRANSCRIBER_HF_HUB_OFFLINE=0 ./start.sh build   # first run: build, start, allow model downloads
+./start.sh                                      # subsequent runs (transcriber back offline)
 ```
 
 > [!NOTE]
@@ -94,6 +103,12 @@ extractors/ytdl/cookies/.cookies
 > they're auto-seeded into MinIO's `junctura-models` bucket, so subsequent
 > rebuilds pull from MinIO in seconds and snapshot/restore preserves the
 > registry.
+>
+> The transcriber runs with Hugging Face offline mode on by default, so
+> without `TRANSCRIBER_HF_HUB_OFFLINE=0` the first transcribe job fails with
+> "Cannot find an appropriate cached snapshot folder". Let one transcribe job
+> finish (e.g. submit a short video, see the [usage guide](usage.md)), then
+> run a plain `./start.sh`.
 >
 > **Known cold-cache caveat.** RabbitMQ's default 30-min consumer ack timeout
 > will kill the transcriber's channel mid-job if the wav2vec2 cold download

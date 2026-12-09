@@ -99,7 +99,7 @@ schema: [data model](docs/architecture/data-model.md).
 cp env/samples.env env/secrets.env      # fill in your credentials
 # put your GPG fingerprint on the pgp: lines of .sops.yaml, then:
 sops --encrypt --input-type dotenv env/secrets.env > env/secrets.env.sops
-./start.sh build                        # build images and start (Ollama backend)
+TRANSCRIBER_HF_HUB_OFFLINE=0 ./start.sh build   # first start: build, start, allow model downloads
 ```
 
 Step by step, including cookies and the first-run model download:
